@@ -96,9 +96,9 @@ Después sigue el [README del Gateway](apps/backend/api-gateway/README.md) para 
 
 ## Desarrollo y validación
 
-### PWA prevista
+### Aplicación web instalable
 
-El [plan de implementación PWA del frontend](apps/frontend/README.md#plan-de-implementación-pwa) cubre la instalación en escritorio y móvil, la apertura sin conexión, los permisos del navegador y el despliegue con Nginx. La primera entrega permitirá abrir una pantalla pública sin red. Consultar existencias, gestionar usuarios y operar órdenes seguirá requiriendo conexión al Gateway y autorización del servicio.
+El frontend se puede instalar en escritorio y móvil. Ante una pérdida de red muestra una pantalla de recuperación. Las consultas y operaciones de negocio requieren conexión al Gateway. Consulta la [guía de instalación y uso de la PWA](apps/frontend/README.md#instalación-y-uso-de-la-pwa).
 
 ```bash
 cd apps/backend/api-gateway
