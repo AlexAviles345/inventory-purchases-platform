@@ -57,7 +57,7 @@ El edge queda en <http://localhost:8088>, entrega el frontend en `/` y reenvía 
 
 ### Instalación y uso de la PWA
 
-Desde `apps/frontend`, ejecuta `npm run build` y después `npm run preview`. Abre la URL de localhost, entra una vez con conexión y espera a que se active el service worker. El registro se habilita en el build de producción. Para usar un teléfono, sirve la app bajo HTTPS. En Chromium usa «Instalar aplicación» cuando esté disponible o el menú del navegador. En Safari para iPhone usa Compartir → Añadir a pantalla de inicio.
+Desde `apps/frontend`, ejecuta `npm run build` y después `npm run preview`. Abre la URL de localhost, entra una vez con conexión y espera a que se active el service worker. El registro se habilita en el build de producción. Para usar un teléfono, sirve la app bajo HTTPS. Instala la aplicación mediante el control o el menú nativo del navegador. En Safari para iPhone usa Compartir → Añadir a pantalla de inicio.
 
 Workbox precarga en Cache Storage los JS y CSS del build, los iconos y la página pública de recuperación. Las navegaciones consultan la red primero. Si falla la conexión, «Reintentar» vuelve a solicitar la ruta original. Las solicitudes al Gateway, las mutaciones y las peticiones con Authorization pasan directamente a la red. Los datos de negocio requieren sesión vigente y conexión. La PWA no guarda tokens ni datos de negocio en IndexedDB ni solicita permisos de notificaciones o ubicación.
 
