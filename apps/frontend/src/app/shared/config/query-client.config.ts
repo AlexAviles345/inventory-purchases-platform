@@ -38,6 +38,6 @@ export const queryClient = new QueryClient({
       retry: projectionRetry,
       retryDelay: projectionRetryDelay,
     },
-    mutations: { retry: false },
+    mutations: { retry: false, networkMode: 'always' },
   },
 });

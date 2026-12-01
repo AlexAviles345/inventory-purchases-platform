@@ -55,6 +55,16 @@ El edge queda en <http://localhost:8088>, entrega el frontend en `/` y reenvía 
 
 ## Documentación y Planificación
 
+### Instalación y uso de la PWA
+
+Desde `apps/frontend`, ejecuta `npm run build` y después `npm run preview`. Abre la URL de localhost, entra una vez con conexión y espera a que se active el service worker. El registro se habilita en el build de producción. Para usar un teléfono, sirve la app bajo HTTPS. En Chromium usa «Instalar aplicación» cuando esté disponible o el menú del navegador. En Safari para iPhone usa Compartir → Añadir a pantalla de inicio.
+
+Workbox precarga en Cache Storage los JS y CSS del build, los iconos y la página pública de recuperación. Las navegaciones consultan la red primero. Si falla la conexión, «Reintentar» vuelve a solicitar la ruta original. Las solicitudes al Gateway, las mutaciones y las peticiones con Authorization pasan directamente a la red. Los datos de negocio requieren sesión vigente y conexión. La PWA no guarda tokens ni datos de negocio en IndexedDB ni solicita permisos de notificaciones o ubicación.
+
+Las actualizaciones se descargan en segundo plano. Guarda el formulario, cierra las demás ventanas de la aplicación y pulsa «Actualizar». Para revertir una entrega, vuelve a desplegar la imagen completa anterior en el mismo origen, incluido `/sw.js`, con revalidación HTTP. Verifica que el navegador encuentre el worker anterior como actualización y vuelva a abrir la app después de aceptarla.
+
+`npm run test:e2e` compila la aplicación y ejecuta Playwright sobre el build, incluida la prueba de desconexión. Antes del despliegue comprueba también la instalación standalone en dispositivos Android e iOS y que el proxy HTTPS entregue `/sw.js` y `/manifest.webmanifest` con sus tipos correctos.
+
 - **Contrato general del servicio:** [`docs/services/frontend-web/frontend-web.md`](../../docs/services/frontend-web/frontend-web.md)
 - **Plan de implementación por fases y arquitectura modular:** [`docs/services/frontend-web/frontend-implementation-plan.md`](../../docs/services/frontend-web/frontend-implementation-plan.md)
 - **Estándar de respuestas HTTP:** [`docs/standards/api-responses.md`](../../docs/standards/api-responses.md)

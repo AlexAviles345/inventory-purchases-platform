@@ -5,6 +5,8 @@ import { BrowserRouter } from 'react-router-dom';
 
 import '@/app/globals.css';
 import { AppRouter } from '@/app/router/AppRouter';
+import { PwaControls } from '@/app/PwaControls';
+import { useAuthSessionStore } from '@shared/stores/auth-session.store';
 import { Toaster } from '@shared/components/ui/sonner';
 import { TooltipProvider } from '@shared/components/ui/tooltip';
 import { queryClient } from '@shared/config/query-client.config';
@@ -16,6 +18,12 @@ if (!root) {
   throw new Error('No se encontró el elemento raíz de la aplicación');
 }
 
+useAuthSessionStore.subscribe((next, previous) => {
+  const owner = (state: typeof next) =>
+    Object.values(state.sessions)[0]?.claims.sub;
+  if (owner(previous) && owner(next) !== owner(previous)) queryClient.clear();
+});
+
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
@@ -23,6 +31,7 @@ createRoot(root).render(
         <BrowserRouter>
           <TooltipProvider>
             <AppRouter />
+            <PwaControls />
             <Toaster richColors closeButton />
           </TooltipProvider>
         </BrowserRouter>

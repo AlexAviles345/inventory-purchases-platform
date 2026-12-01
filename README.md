@@ -96,6 +96,10 @@ Después sigue el [README del Gateway](apps/backend/api-gateway/README.md) para 
 
 ## Desarrollo y validación
 
+### Aplicación web instalable
+
+El frontend se puede instalar en escritorio y móvil. Ante una pérdida de red muestra una pantalla de recuperación. Las consultas y operaciones de negocio requieren conexión al Gateway. Consulta la [guía de instalación y uso de la PWA](apps/frontend/README.md#instalación-y-uso-de-la-pwa).
+
 ```bash
 cd apps/backend/api-gateway
 npm ci --ignore-scripts

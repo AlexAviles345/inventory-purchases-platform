@@ -78,6 +78,19 @@ const gatewayClient = axios.create({
 
 gatewayClient.interceptors.request.use((request) => {
   const config = request as InternalGatewayRequestConfig;
+  if (
+    navigator.onLine === false &&
+    !['get', 'head'].includes(config.method ?? 'get')
+  ) {
+    throw new GatewayApiError(
+      'Sin conexión. Vuelve a conectarte para enviar la solicitud.',
+      {
+        code: 'NETWORK_ERROR',
+        statusCode: 0,
+        source: 'gateway',
+      },
+    );
+  }
   const headers = AxiosHeaders.from(config.headers);
 
   headers.set('X-Request-Id', crypto.randomUUID());

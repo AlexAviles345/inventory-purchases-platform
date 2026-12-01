@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-worker.mjs",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
@@ -67,6 +67,9 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.48.1",
     "vite": "6.4.6",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "workbox-build": "7.3.0",
+    "workbox-core": "7.3.0",
+    "workbox-precaching": "7.3.0"
   }
 }
