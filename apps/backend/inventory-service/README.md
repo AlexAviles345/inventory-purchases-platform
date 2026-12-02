@@ -77,6 +77,8 @@ Reglas: el SKU se guarda en mayúsculas y es único; un cambio de `stockOnHand`
 exige `reason` (1–500 caracteres) y queda en `stock_adjustments`; `active:false`
 desactiva sin borrar; un PUT sin cambios no incrementa la versión ni emite evento.
 Las ediciones del mismo producto se serializan con `SELECT ... FOR UPDATE`.
+Cada producto incluye `createdByName` y `updatedByName`, resueltos en una sola
+consulta desde `user_projections`; son `null` si el autor aún no está proyectado.
 
 Swagger en desarrollo: <http://localhost:8081/docs> y
 `GET /api/inventory/openapi.json` (con su `/swagger-config`; son las únicas rutas de

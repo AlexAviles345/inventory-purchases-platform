@@ -7,6 +7,7 @@ import com.techdistribution.inventory.outbox.ProductEventWriter;
 import com.techdistribution.inventory.product.ProductRequests.CreateProduct;
 import com.techdistribution.inventory.product.ProductRequests.ListQuery;
 import com.techdistribution.inventory.product.ProductRequests.UpdateProduct;
+import com.techdistribution.inventory.projection.UserDisplayNames;
 import com.techdistribution.inventory.security.AuthenticatedActor;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
@@ -15,6 +16,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -33,13 +35,19 @@ public class ProductService {
     private final ProductRepository products;
     private final ProductEventWriter events;
     private final EntityManager entityManager;
+    private final UserDisplayNames displayNames;
     private final Clock clock;
 
     public ProductService(
-            ProductRepository products, ProductEventWriter events, EntityManager entityManager, Clock clock) {
+            ProductRepository products,
+            ProductEventWriter events,
+            EntityManager entityManager,
+            UserDisplayNames displayNames,
+            Clock clock) {
         this.products = products;
         this.events = events;
         this.entityManager = entityManager;
+        this.displayNames = displayNames;
         this.clock = clock;
     }
 
@@ -50,13 +58,13 @@ public class ProductService {
     public ProductPage list(ListQuery query) {
         Sort sort = Sort.by(Sort.Order.asc("name"), Sort.Order.asc("id"));
         Page<Product> page = products.findAll(filter(query), PageRequest.of(query.page() - 1, query.limit(), sort));
-        List<ProductView> views = page.getContent().stream().map(ProductView::from).toList();
+        List<ProductView> views = views(page.getContent());
         return new ProductPage(views, PaginationMeta.of(query.page(), query.limit(), page.getTotalElements()));
     }
 
     @Transactional(readOnly = true)
     public ProductView get(UUID id) {
-        return products.findById(id).map(ProductView::from).orElseThrow(ProductService::notFound);
+        return view(products.findById(id).orElseThrow(ProductService::notFound));
     }
 
     @Transactional(readOnly = true)
@@ -95,7 +103,7 @@ public class ProductService {
         entityManager.persist(StockAdjustment.initial(product, requestId));
         events.record(product, ProductEventWriter.PRODUCT_CREATED, requestId);
         flush();
-        return ProductView.from(product);
+        return view(product);
     }
 
     @Transactional
@@ -112,7 +120,7 @@ public class ProductService {
             throw skuConflict();
         }
         if (!product.differsFrom(command.sku(), command.name(), command.stockOnHand(), command.active())) {
-            return ProductView.from(product);
+            return view(product);
         }
 
         long previousStock = product.getStockOnHand();
@@ -123,7 +131,19 @@ public class ProductService {
         }
         events.record(product, ProductEventWriter.PRODUCT_UPDATED, requestId);
         flush();
-        return ProductView.from(product);
+        return view(product);
+    }
+
+    private ProductView view(Product product) {
+        return views(List.of(product)).getFirst();
+    }
+
+    /** Resuelve en una sola consulta los nombres de creadores y editores de la página. */
+    private List<ProductView> views(List<Product> page) {
+        var names = displayNames.resolve(page.stream()
+                .flatMap(product -> Stream.of(product.getCreatedBy(), product.getUpdatedBy()))
+                .toList());
+        return page.stream().map(product -> ProductView.from(product, names)).toList();
     }
 
     private static Specification<Product> filter(ListQuery query) {

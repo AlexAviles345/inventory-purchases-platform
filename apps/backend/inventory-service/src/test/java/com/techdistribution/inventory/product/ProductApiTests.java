@@ -1,6 +1,7 @@
 package com.techdistribution.inventory.product;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -52,7 +53,9 @@ class ProductApiTests extends IntegrationTest {
                 .andExpect(jsonPath("$.data.active").value(true))
                 .andExpect(jsonPath("$.data.version").value(1))
                 .andExpect(jsonPath("$.data.createdBy").value(Tokens.MANAGER_ID.toString()))
-                .andExpect(jsonPath("$.data.updatedBy").value(Tokens.MANAGER_ID.toString())));
+                .andExpect(jsonPath("$.data.createdByName").value("Gestor"))
+                .andExpect(jsonPath("$.data.updatedBy").value(Tokens.MANAGER_ID.toString()))
+                .andExpect(jsonPath("$.data.updatedByName").value("Gestor")));
         UUID id = UUID.fromString(created.get("data").get("id").stringValue());
 
         assertThat(adjustments(id)).containsExactly("INITIAL|1|0|25|25");
@@ -245,6 +248,25 @@ class ProductApiTests extends IntegrationTest {
         mockMvc.perform(authorized(get(PRODUCTS).param("page", "9")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void resolvesAuthorNamesFromTheLocalProjection() throws Exception {
+        UUID id = create("LAP-001", "Laptop", 5);
+        UUID unknownAuthor = UUID.randomUUID();
+        jdbc.sql("UPDATE products SET created_by = UUID_TO_BIN(:author) WHERE id = UUID_TO_BIN(:id)")
+                .param("author", unknownAuthor.toString())
+                .param("id", id.toString())
+                .update();
+
+        mockMvc.perform(authorized(get(PRODUCTS + "/" + id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.createdBy").value(unknownAuthor.toString()))
+                .andExpect(jsonPath("$.data.createdByName").value(nullValue()))
+                .andExpect(jsonPath("$.data.updatedByName").value("Gestor"));
+        mockMvc.perform(authorized(get(PRODUCTS)))
+                .andExpect(jsonPath("$.data[0].createdByName").value(nullValue()))
+                .andExpect(jsonPath("$.data[0].updatedByName").value("Gestor"));
     }
 
     @Test

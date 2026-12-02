@@ -6,7 +6,7 @@ Inventory valida íntegramente el [access token común](../../standards/jwt-and-
 
 Estado: implementados MySQL con Flyway, validación JWT/RBAC local, los endpoints de productos y estadísticas, el historial de ajustes de stock y el productor de `ProductCreated`/`ProductUpdated` mediante outbox, con pruebas sobre MySQL y Kafka reales (ver el [README del servicio](../../../apps/backend/inventory-service/README.md)). También el consumidor de usuarios hacia `UsersProjection` con inbox, reintentos, DLQ y `409 PROJECTION_NOT_READY`. Además, los comandos `export-product-snapshot` e `import-user-snapshot` para reconstruir proyecciones después de la retención, con pruebas de reconstrucción. No consulta por HTTP a Auth/Compras.
 
-`Products`: UUID, sku único, name, unit `UNIT`, stockOnHand entero >=0, active, version, createdBy/updatedBy UUID y timestamps UTC. Stock inicial/correcciones explícitas las administra INVENTORY_MANAGER o ADMIN con versión esperada, motivo saneado de 1–500 caracteres y auditoría. El MVP no contabiliza automáticamente recepciones de compras. No permitir escrituras de stock basadas en el dato atrasado de una proyección ajena.
+`Products`: UUID, sku único, name, unit `UNIT`, stockOnHand entero >=0, active, version, createdBy/updatedBy UUID (la API añade sus nombres visibles) y timestamps UTC. Stock inicial/correcciones explícitas las administra INVENTORY_MANAGER o ADMIN con versión esperada, motivo saneado de 1–500 caracteres y auditoría. El MVP no contabiliza automáticamente recepciones de compras. No permitir escrituras de stock basadas en el dato atrasado de una proyección ajena.
 
 `UsersProjection`: snapshot público y versión de usuario proveniente de Auth; solo consumidores/importadores la escriben. Grupo `inventory.auth-users.v1`, tópico `auth.users.events`. Un usuario conocido inactivo se rechaza, igual que un token `ADMIN` cuyo rol proyectado ya no es `ADMIN`; una referencia aún ausente devuelve `409 PROJECTION_NOT_READY`, según el [protocolo común](../../architecture/event-driven-communication.md).
 
@@ -16,7 +16,8 @@ outbox y la copia local de usuarios están en el
 
 | Endpoint | Acceso | Resultado |
 | --- | --- | --- |
-| `GET /api/inventory/products` | INVENTORY_MANAGER/ADMIN, token INVENTORY | Catálogo paginado; autor desde proyección local |
+| `GET /api/inventory/products` | INVENTORY_MANAGER/ADMIN, token INVENTORY | Catálogo paginado; `createdByName`/`updatedByName` desde la proyección local (`null` si el autor aún no llega) |
+| `GET /api/inventory/products/{id}` | Igual | Detalle con los mismos campos; 404 `RESOURCE_NOT_FOUND` |
 | `GET /api/inventory/products/stats` | INVENTORY_MANAGER/ADMIN, token INVENTORY | Estadísticas agregadas del catálogo (`totalProducts`, `activeProducts`, `inactiveProducts`, `outOfStockProducts`, `totalUnitsOnHand`, `lowStockProducts`, `topStockProducts`) |
 | `POST /api/inventory/products` | Igual | 201, SKU único, creador del JWT |
 | `PUT /api/inventory/products/{id}` | Igual | expectedVersion obligatorio; 409 ante conflicto; desactivación lógica |
