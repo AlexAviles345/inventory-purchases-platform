@@ -1,31 +1,17 @@
 import { useEffect, useState } from 'react';
 
-interface InstallPrompt extends Event {
-  prompt(): Promise<void>;
-}
-
 export function PwaControls() {
   const [offline, setOffline] = useState(!navigator.onLine);
-  const [install, setInstall] = useState<InstallPrompt>();
   const [waiting, setWaiting] = useState<ServiceWorker>();
   const [otherWindows, setOtherWindows] = useState(false);
 
   useEffect(() => {
     const connection = () => setOffline(!navigator.onLine);
-    const prompt = (event: Event) => {
-      event.preventDefault();
-      setInstall(event as InstallPrompt);
-    };
-    const installed = () => setInstall(undefined);
     window.addEventListener('online', connection);
     window.addEventListener('offline', connection);
-    window.addEventListener('beforeinstallprompt', prompt);
-    window.addEventListener('appinstalled', installed);
     return () => {
       window.removeEventListener('online', connection);
       window.removeEventListener('offline', connection);
-      window.removeEventListener('beforeinstallprompt', prompt);
-      window.removeEventListener('appinstalled', installed);
     };
   }, []);
 
@@ -66,21 +52,11 @@ export function PwaControls() {
     };
   }, []);
 
-  if (!offline && !install && !waiting) return null;
+  if (!offline && !waiting) return null;
   return (
     <aside className="fixed bottom-3 right-3 z-50 grid gap-2 rounded-lg border bg-background p-3 text-sm shadow">
       {offline && (
         <p role="status">Sin conexión. Reconéctate para enviar cambios.</p>
-      )}
-      {install && (
-        <button
-          onClick={() => {
-            void install.prompt();
-            setInstall(undefined);
-          }}
-        >
-          Instalar aplicación
-        </button>
       )}
       {waiting && (
         <>
