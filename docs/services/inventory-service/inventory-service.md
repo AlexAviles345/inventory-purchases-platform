@@ -8,7 +8,7 @@ Estado: implementados MySQL con Flyway, validación JWT/RBAC local, los endpoint
 
 `Products`: UUID, sku único, name, unit `UNIT`, stockOnHand entero >=0, active, version, createdBy/updatedBy UUID y timestamps UTC. Stock inicial/correcciones explícitas las administra INVENTORY_MANAGER o ADMIN con versión esperada, motivo saneado de 1–500 caracteres y auditoría. El MVP no contabiliza automáticamente recepciones de compras. No permitir escrituras de stock basadas en el dato atrasado de una proyección ajena.
 
-`UsersProjection`: snapshot público y versión de usuario proveniente de Auth; solo consumidores/importadores la escriben. Grupo `inventory.auth-users.v1`, tópico `auth.users.events`. Un usuario conocido inactivo se rechaza; una referencia aún ausente devuelve `409 PROJECTION_NOT_READY`, según el [protocolo común](../../architecture/event-driven-communication.md).
+`UsersProjection`: snapshot público y versión de usuario proveniente de Auth; solo consumidores/importadores la escriben. Grupo `inventory.auth-users.v1`, tópico `auth.users.events`. Un usuario conocido inactivo se rechaza, igual que un token `ADMIN` cuyo rol proyectado ya no es `ADMIN`; una referencia aún ausente devuelve `409 PROJECTION_NOT_READY`, según el [protocolo común](../../architecture/event-driven-communication.md).
 
 Los atributos físicos previstos de productos, historial de correcciones, inbox,
 outbox y la copia local de usuarios están en el
@@ -20,7 +20,7 @@ outbox y la copia local de usuarios están en el
 | `GET /api/inventory/products/stats` | INVENTORY_MANAGER/ADMIN, token INVENTORY | Estadísticas agregadas del catálogo (`totalProducts`, `activeProducts`, `inactiveProducts`, `outOfStockProducts`, `totalUnitsOnHand`, `lowStockProducts`, `topStockProducts`) |
 | `POST /api/inventory/products` | Igual | 201, SKU único, creador del JWT |
 | `PUT /api/inventory/products/{id}` | Igual | expectedVersion obligatorio; 409 ante conflicto; desactivación lógica |
-| `GET /api/inventory/openapi.json` | Desarrollo | Springdoc en esta ruta; paths `/api/inventory/...`, server `/` |
+| `GET /api/inventory/openapi.json` | Desarrollo | Springdoc en esta ruta (y `/swagger-config` debajo, también sin token); paths `/api/inventory/...`, server `/` |
 
 ### Contrato de respuesta para `GET /api/inventory/products/stats`
 

@@ -81,6 +81,11 @@ public final class ProductRequests {
         List<ErrorDetail> errors = new ArrayList<>();
         int pageValue = queryInt("page", page, 1, 1, Integer.MAX_VALUE, errors);
         int limitValue = queryInt("limit", limit, DEFAULT_LIMIT, 1, MAX_LIMIT, errors);
+        if (errors.isEmpty() && (long) (pageValue - 1) * limitValue > Integer.MAX_VALUE) {
+            // El desplazamiento (page - 1) * limit debe caber en un int para la consulta SQL.
+            errors.add(ErrorDetail.field("page", "OUT_OF_RANGE",
+                    "La página es demasiado grande para el límite indicado"));
+        }
         String searchValue = null;
         if (search != null && !search.isBlank()) {
             searchValue = CONTROL.matcher(search).replaceAll(" ").strip();

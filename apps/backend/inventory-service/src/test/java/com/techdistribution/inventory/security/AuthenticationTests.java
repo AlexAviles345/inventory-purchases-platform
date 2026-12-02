@@ -1,5 +1,6 @@
 package com.techdistribution.inventory.security;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -14,6 +15,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
 
 class AuthenticationTests extends IntegrationTest {
@@ -43,9 +45,35 @@ class AuthenticationTests extends IntegrationTest {
     void acceptsInventoryManagerAndAdmin() throws Exception {
         mockMvc.perform(get(PRODUCTS).header("Authorization", Tokens.bearer(Tokens.manager())))
                 .andExpect(status().isOk());
+        projectUser(Tokens.MANAGER_ID, true, "[{\"system\":\"INVENTORY\",\"role\":\"ADMIN\"}]");
         mockMvc.perform(get(PRODUCTS).header("Authorization",
                         Tokens.bearer(Tokens.sign(Tokens.claims("ADMIN", "INVENTORY")))))
                 .andExpect(status().isOk());
+        // Un token de rol menor que el proyectado sigue siendo válido.
+        mockMvc.perform(get(PRODUCTS).header("Authorization", Tokens.bearer(Tokens.manager())))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void rejectsAdminTokenWhenTheProjectedRoleIsLower() throws Exception {
+        mockMvc.perform(get(PRODUCTS).header("Authorization",
+                        Tokens.bearer(Tokens.sign(Tokens.claims("ADMIN", "INVENTORY")))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.message").value("Tu rol en el sistema de inventario cambió. Vuelve a iniciar sesión"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/api/inventory;v=1/products", "/api/inventory/products;v=1",
+        "/api/inventory//products", "/api/inventory/openapi.json;x=1/../products"})
+    void protectsPathVariantsOfProtectedRoutes(String path) throws Exception {
+        int status = mockMvc.perform(get(path)).andReturn().getResponse().getStatus();
+        assertThat(status).as("ninguna variante llega al controlador sin token").isNotEqualTo(200);
+        if (path.contains(";v=1")) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+        }
     }
 
     @Test

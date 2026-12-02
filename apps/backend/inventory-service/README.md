@@ -61,11 +61,13 @@ usuario debe existir en la proyección local, estar activo y tener una asignaci�
 INVENTORY: si aún no llegó su evento responde `409 PROJECTION_NOT_READY` con
 `Retry-After: 2`; si está inactivo o sin asignación, `403 FORBIDDEN`. Una
 desactivación en Auth corta el acceso al llegar el evento, sin esperar a que venza
-el token.
+el token. Un token `ADMIN` también se rechaza con `403` si el rol proyectado ya no
+es `ADMIN` (por ejemplo, tras bajar de rol al usuario); un token de rol menor que
+el proyectado sigue siendo válido hasta que venza.
 
 | Método | Ruta | Resultado |
 | --- | --- | --- |
-| GET | `/api/inventory/products?page&limit&search&active` | Catálogo paginado (limit máx. 100), orden por nombre |
+| GET | `/api/inventory/products?page&limit&search&active` | Catálogo paginado (limit máx. 100), orden por nombre; `400 OUT_OF_RANGE` en `page` si `(page-1)*limit` supera 2 147 483 647 |
 | GET | `/api/inventory/products/stats` | Totales, activos, inactivos, agotados (activos con 0) y unidades |
 | GET | `/api/inventory/products/{id}` | Detalle |
 | POST | `/api/inventory/products` | 201; `{sku, name, unit?, stockOnHand}`; 409 `SKU_ALREADY_EXISTS` |
@@ -77,7 +79,9 @@ desactiva sin borrar; un PUT sin cambios no incrementa la versión ni emite even
 Las ediciones del mismo producto se serializan con `SELECT ... FOR UPDATE`.
 
 Swagger en desarrollo: <http://localhost:8081/docs> y
-`GET /api/inventory/openapi.json`. Salud: `/health/live`, `/health/ready`, `/actuator/health`.
+`GET /api/inventory/openapi.json` (con su `/swagger-config`; son las únicas rutas de
+`/api/inventory` sin token). El filtro JWT decide sobre la ruta decodificada, sin
+parámetros `;...` ni `//`, para que esas variantes no lo esquiven. Salud: `/health/live`, `/health/ready`, `/actuator/health`.
 
 ## Eventos
 

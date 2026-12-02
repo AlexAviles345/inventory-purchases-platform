@@ -19,9 +19,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
- * Protege todo {@code /api/inventory/**} salvo el schema OpenAPI. Vuelve a validar
+ * Protege todo {@code /api/inventory/**} salvo el schema OpenAPI (y su
+ * {@code /swagger-config}). Decide sobre la ruta ya decodificada, sin parámetros
+ * de matriz ({@code ;x=1}) ni barras repetidas, igual que la resuelve Spring MVC,
+ * para que esas variantes no esquiven el filtro. Vuelve a validar
  * el JWT aunque el Gateway ya lo haya hecho y nunca confía en headers x-user-*.
  * Solo ADMIN e INVENTORY_MANAGER con un token del sistema INVENTORY pasan, y el
  * usuario debe estar activo en la proyección local (ver {@link UserAccessVerifier}).
@@ -33,9 +37,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     public static final String ACTOR_ATTRIBUTE = JwtAuthenticationFilter.class.getName() + ".actor";
     private static final String PROTECTED_PREFIX = "/api/inventory";
     private static final String OPENAPI_PATH = "/api/inventory/openapi.json";
+    /** Configuración que Swagger UI pide junto al schema. */
+    private static final String SWAGGER_CONFIG_PATH = OPENAPI_PATH + "/swagger-config";
     private static final Set<String> ALLOWED_ROLES = Set.of("ADMIN", "INVENTORY_MANAGER");
     private static final Pattern BEARER = Pattern.compile("^Bearer ([^\\s]+)$", Pattern.CASE_INSENSITIVE);
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
+    /** Decodifica la ruta, quita el contenido tras ";" y colapsa "//" (valores por defecto). */
+    private static final UrlPathHelper PATHS = new UrlPathHelper();
 
     private final AccessTokenVerifier verifier;
     private final UserAccessVerifier userAccess;
@@ -50,9 +58,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        // Se protege si cualquiera de las dos lecturas de la ruta cae bajo el prefijo:
+        // la de Spring MVC (decodificada, sin ";..." ni "//") y la ya normalizada por
+        // el contenedor (servletPath + pathInfo, que además resuelve "..").
+        String pathInfo = request.getPathInfo();
+        String containerPath = request.getServletPath() + (pathInfo == null ? "" : pathInfo);
+        return !requiresToken(PATHS.getPathWithinApplication(request)) && !requiresToken(containerPath);
+    }
+
+    private static boolean requiresToken(String path) {
         boolean isProtected = path.equals(PROTECTED_PREFIX) || path.startsWith(PROTECTED_PREFIX + "/");
-        return !isProtected || path.equals(OPENAPI_PATH);
+        return isProtected && !path.equals(OPENAPI_PATH) && !path.equals(SWAGGER_CONFIG_PATH);
     }
 
     @Override

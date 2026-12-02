@@ -258,12 +258,18 @@ class ProductApiTests extends IntegrationTest {
 
     @Test
     void rejectsInvalidPaginationParameters() throws Exception {
-        for (String[] param : new String[][] {{"page", "0"}, {"limit", "101"}, {"limit", "x"}, {"active", "si"}}) {
+        String maxPage = String.valueOf(Integer.MAX_VALUE);
+        for (String[] param : new String[][] {
+            {"page", "0"}, {"page", maxPage}, {"limit", "101"}, {"limit", "x"}, {"active", "si"}}) {
             mockMvc.perform(authorized(get(PRODUCTS).param(param[0], param[1])))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                     .andExpect(jsonPath("$.details[0].field").value(param[0]));
         }
+        // Con limit=1 el desplazamiento todavía cabe en un int: página vacía, no error.
+        mockMvc.perform(authorized(get(PRODUCTS).param("page", maxPage).param("limit", "1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
     }
 
     @Test

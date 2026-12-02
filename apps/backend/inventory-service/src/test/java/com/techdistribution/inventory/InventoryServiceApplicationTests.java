@@ -39,6 +39,11 @@ class InventoryServiceApplicationTests extends IntegrationTest {
                 .andExpect(jsonPath("$.paths['/api/inventory/products'].get.parameters[?(@.name == 'actor')]")
                         .isEmpty());
 
+        // Swagger UI pide su configuración bajo el schema; tampoco exige token.
+        mockMvc.perform(get("/api/inventory/openapi.json/swagger-config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").value("/api/inventory/openapi.json"));
+
         mockMvc.perform(get("/docs"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/swagger-ui/index.html"));
