@@ -169,7 +169,13 @@ describe('Gateway HTTP integration', () => {
     ['get', '/api/auth/logout'],
     ['post', '/api/auth/logout/'],
   ] as const)('requires authentication for %s %s', async (method, path) => {
-    await request(server)[method](path).expect(401);
+    const response = await request(server)[method](path).expect(401);
+    expect(JSON.parse(response.text) as unknown).toMatchObject({
+      error: true,
+      statusCode: 401,
+      code: 'AUTHENTICATION_REQUIRED',
+      source: 'gateway',
+    });
   });
 
   it('forwards session cookies and CSRF and preserves rotated cookies', async () => {
@@ -190,7 +196,12 @@ describe('Gateway HTTP integration', () => {
   });
 
   it('rejects the old, undocumented prefix', async () => {
-    await request(server).post('/auth/login').expect(404);
+    const response = await request(server).post('/auth/login').expect(404);
+    expect(JSON.parse(response.text) as unknown).toMatchObject({
+      code: 'RESOURCE_NOT_FOUND',
+      message: 'Recurso no encontrado',
+      source: 'gateway',
+    });
   });
 
   it('preserves path, query, bearer token and canonical role', async () => {
@@ -232,10 +243,14 @@ describe('Gateway HTTP integration', () => {
   });
 
   it('rejects tokens for a different system', async () => {
-    await request(server)
+    const response = await request(server)
       .get('/api/purchases/orders')
       .set('Authorization', bearer(token()))
       .expect(403);
+    expect(JSON.parse(response.text) as unknown).toMatchObject({
+      code: 'FORBIDDEN',
+      source: 'gateway',
+    });
   });
 
   it.each([
@@ -249,10 +264,13 @@ describe('Gateway HTTP integration', () => {
     { system: 'PURCHASES' },
     { iat: Math.floor(Date.now() / 1000) + 1000 },
   ])('rejects invalid claims: %j', async (overrides) => {
-    await request(server)
+    const response = await request(server)
       .get('/api/inventory/products')
       .set('Authorization', bearer(token(overrides)))
       .expect(401);
+    expect(JSON.parse(response.text) as unknown).toMatchObject({
+      code: 'INVALID_TOKEN',
+    });
   });
 
   it('rejects missing, expired or overly long expiration', async () => {
@@ -301,17 +319,22 @@ describe('Gateway HTTP integration', () => {
       .set('Authorization', bearer(purchases))
       .expect(502);
     expect(JSON.parse(unavailable.text) as unknown).toMatchObject({
+      error: true,
       source: 'gateway',
       statusCode: 502,
+      code: 'UPSTREAM_UNAVAILABLE',
     });
     await request(server)
       .get('/api/inventory/reset')
       .set('Authorization', bearer(token()))
       .expect(502);
-    await request(server)
+    const timeout = await request(server)
       .get('/api/inventory/slow')
       .set('Authorization', bearer(token()))
       .expect(504);
+    expect(JSON.parse(timeout.text) as unknown).toMatchObject({
+      code: 'UPSTREAM_TIMEOUT',
+    });
   });
 
   it('preserves domain errors without relabeling their source', async () => {
@@ -326,11 +349,14 @@ describe('Gateway HTTP integration', () => {
   });
 
   it('rejects oversized content-length and chunked requests', async () => {
-    await request(server)
+    const oversized = await request(server)
       .post('/api/inventory/products')
       .set('Authorization', bearer(token()))
       .send('x'.repeat(1025))
       .expect(413);
+    expect(JSON.parse(oversized.text) as unknown).toMatchObject({
+      code: 'PAYLOAD_TOO_LARGE',
+    });
     const status = await new Promise<number | undefined>((resolve, reject) => {
       const req = httpRequest(
         `${baseUrl}/api/inventory/products`,
@@ -369,9 +395,34 @@ describe('Gateway HTTP integration', () => {
   });
 
   it('limits login attempts and exposes only gateway readiness', async () => {
-    for (let i = 0; i < 9; i++)
-      await request(server).post('/api/auth/login').send('{}').expect(200);
-    await request(server).post('/api/auth/login').send('{}').expect(429);
+    // Pruebas anteriores ya consumieron parte del presupuesto, incluidas las
+    // variantes con barra final; el límite total por minuto sigue siendo 10.
+    let limited = await request(server).post('/api/auth/login').send('{}');
+    let attempts = 1;
+    while (limited.status === 200 && attempts < 10) {
+      limited = await request(server).post('/api/auth/login').send('{}');
+      attempts++;
+    }
+    expect(limited.status).toBe(429);
+    expect(attempts).toBeLessThan(10);
+    expect(JSON.parse(limited.text) as unknown).toMatchObject({
+      code: 'RATE_LIMITED',
+      source: 'gateway',
+    });
+    expect(limited.headers['retry-after']).toBeDefined();
+    // Las variantes que el servicio destino también aceptaría cuentan igual,
+    // aunque lleguen con un access token válido.
+    for (const variant of [
+      '/api/auth/login/',
+      '/api/auth/LOGIN',
+      '/api/auth//login',
+      '/api/auth/%6Cogin',
+    ])
+      await request(server)
+        .post(variant)
+        .set('Authorization', bearer(token()))
+        .send('{}')
+        .expect(429);
     await request(server).get('/health/live').expect(200);
     const ready = await request(server).get('/health/ready').expect(200);
     expect(JSON.parse(ready.text) as unknown).toEqual({
@@ -388,6 +439,12 @@ describe('Gateway HTTP integration', () => {
       'http://localhost:5173',
     );
     expect(allowed.headers['access-control-allow-credentials']).toBe('true');
+    expect(allowed.headers['access-control-expose-headers']).toContain(
+      'X-Request-Id',
+    );
+    expect(allowed.headers['access-control-expose-headers']).toContain(
+      'Retry-After',
+    );
     const other = await request(server)
       .get('/health/live')
       .set('Origin', 'https://other.example');

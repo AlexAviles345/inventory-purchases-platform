@@ -1,16 +1,10 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { isAccessTokenClaims } from './token-claims';
 import { stripUntrustedHeaders } from '../common/request-context';
+import { GatewayException } from '../common/http-exception.filter';
 
 export const SCHEMA_PATHS = [
   '/api/auth/openapi.json',
@@ -40,10 +34,19 @@ export class JwtAuthGuard implements CanActivate {
     if (SCHEMA_PATHS.includes(request.path)) {
       if (request.method === 'GET' && this.config.get<boolean>('DOCS_ENABLED'))
         return true;
-      throw new NotFoundException();
+      throw new GatewayException(
+        404,
+        'RESOURCE_NOT_FOUND',
+        'Recurso no encontrado',
+      );
     }
     const match = request.headers.authorization?.match(/^Bearer ([^\s]+)$/i);
-    if (!match) throw new UnauthorizedException('Token no proporcionado');
+    if (!match)
+      throw new GatewayException(
+        401,
+        'AUTHENTICATION_REQUIRED',
+        'Token no proporcionado',
+      );
     let payload: unknown;
     try {
       payload = this.jwtService.verify<Record<string, unknown>>(match[1], {
@@ -53,7 +56,11 @@ export class JwtAuthGuard implements CanActivate {
         audience: this.config.getOrThrow<string>('JWT_AUDIENCE'),
       });
     } catch {
-      throw new UnauthorizedException('Token inválido o expirado');
+      throw new GatewayException(
+        401,
+        'INVALID_TOKEN',
+        'Token inválido o expirado',
+      );
     }
     if (
       !isAccessTokenClaims(
@@ -61,13 +68,21 @@ export class JwtAuthGuard implements CanActivate {
         this.config.getOrThrow<number>('JWT_MAX_TTL_SECONDS'),
       )
     )
-      throw new UnauthorizedException('Claims del token inválidos');
+      throw new GatewayException(
+        401,
+        'INVALID_TOKEN',
+        'Claims del token inválidos',
+      );
     const destination = request.path.split('/')[2];
     if (
       (destination === 'inventory' && payload.system !== 'INVENTORY') ||
       (destination === 'purchases' && payload.system !== 'PURCHASES')
     )
-      throw new ForbiddenException('Token emitido para otro sistema');
+      throw new GatewayException(
+        403,
+        'FORBIDDEN',
+        'Token emitido para otro sistema',
+      );
     request.headers['x-user-id'] = payload.sub;
     request.headers['x-user-roles'] = JSON.stringify([payload.role]);
     request.headers['x-user-system'] = payload.system;

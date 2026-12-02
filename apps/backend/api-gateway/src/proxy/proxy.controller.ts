@@ -37,11 +37,22 @@ export class ProxyController {
       length &&
       Number(length) > this.config.getOrThrow<number>('MAX_BODY_BYTES')
     ) {
-      sendGatewayError(res, 413, 'Cuerpo de petición demasiado grande');
+      sendGatewayError(
+        res,
+        413,
+        'PAYLOAD_TOO_LARGE',
+        'Cuerpo de petición demasiado grande',
+      );
       return;
     }
     await this.proxies[req.path.split('/')[2]](req, res, (error?: unknown) => {
-      if (error) sendGatewayError(res, 502, 'No se pudo contactar al servicio');
+      if (error)
+        sendGatewayError(
+          res,
+          502,
+          'UPSTREAM_UNAVAILABLE',
+          'No se pudo contactar al servicio',
+        );
     });
   }
 
@@ -58,6 +69,7 @@ export class ProxyController {
             sendGatewayError(
               response,
               504,
+              'UPSTREAM_TIMEOUT',
               'El servicio excedió el tiempo de espera',
             );
             outgoing.destroy();
@@ -69,6 +81,7 @@ export class ProxyController {
               sendGatewayError(
                 response,
                 413,
+                'PAYLOAD_TOO_LARGE',
                 'Cuerpo de petición demasiado grande',
               );
               outgoing.destroy();
@@ -84,7 +97,12 @@ export class ProxyController {
         },
         error: (_error, _request, response) => {
           if (response instanceof ServerResponse)
-            sendGatewayError(response, 502, 'No se pudo contactar al servicio');
+            sendGatewayError(
+              response,
+              502,
+              'UPSTREAM_UNAVAILABLE',
+              'No se pudo contactar al servicio',
+            );
         },
       },
     });

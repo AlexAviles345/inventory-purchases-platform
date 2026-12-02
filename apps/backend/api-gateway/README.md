@@ -24,7 +24,7 @@ En producción define NODE_ENV=production y DOCS_ENABLED=false; un ingress termi
 
 ## Rutas y límites
 
-- `POST /api/auth/login`: anónimo; 10 intentos/minuto/IP en esta instancia.
+- `POST /api/auth/login`: anónimo; 10 intentos/minuto/IP en esta instancia, contando también variantes de mayúsculas o barra final.
 - `POST /api/auth/refresh`: cookie + CSRF; 30 intentos/minuto/IP.
 - `POST /api/auth/logout`: cookie + CSRF; idempotente.
 - `/api/auth/*` restante: JWT; Auth autoriza operaciones.

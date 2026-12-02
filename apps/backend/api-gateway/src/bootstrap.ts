@@ -11,6 +11,39 @@ import {
 } from './common/http-exception.filter';
 import { requestContext } from './common/request-context';
 
+/**
+ * Normaliza la ruta para el limitador: sin query, decodificada, en minúsculas,
+ * sin barras duplicadas ni finales. Así `/api/auth/LOGIN/` cuenta igual que
+ * `/api/auth/login` aunque el servicio destino acepte ambas variantes.
+ */
+export function normalizeSessionPath(url: string): string {
+  const path = url.split('?')[0];
+  let decoded = path;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    // Una secuencia de escape inválida se compara sin decodificar.
+  }
+  return decoded
+    .toLowerCase()
+    .replace(/\/{2,}/g, '/')
+    .replace(/\/+$/, '');
+}
+
+function sessionRateLimit(path: string, limit: number, message: string) {
+  return rateLimit({
+    windowMs: 60000,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skip: (request) =>
+      request.method !== 'POST' ||
+      normalizeSessionPath(request.originalUrl) !== path,
+    handler: (_request, response) =>
+      sendGatewayError(response, 429, 'RATE_LIMITED', message),
+  });
+}
+
 export async function createGateway(): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
@@ -24,35 +57,27 @@ export async function createGateway(): Promise<NestExpressApplication> {
   app.enableCors({
     origin: config.getOrThrow<string[]>('CORS_ORIGINS'),
     credentials: true,
+    exposedHeaders: [
+      'X-Request-Id',
+      'Retry-After',
+      'RateLimit',
+      'RateLimit-Policy',
+    ],
   });
   app.useGlobalFilters(new GatewayExceptionFilter());
   app.use(
-    '/api/auth/login',
-    rateLimit({
-      windowMs: 60000,
-      limit: 10,
-      standardHeaders: 'draft-8',
-      legacyHeaders: false,
-      skip: (request) =>
-        request.method !== 'POST' ||
-        request.originalUrl.split('?')[0] !== '/api/auth/login',
-      handler: (_request, response) =>
-        sendGatewayError(response, 429, 'Demasiados intentos de autenticación'),
-    }),
+    sessionRateLimit(
+      '/api/auth/login',
+      10,
+      'Demasiados intentos de autenticación',
+    ),
   );
   app.use(
-    '/api/auth/refresh',
-    rateLimit({
-      windowMs: 60000,
-      limit: 30,
-      standardHeaders: 'draft-8',
-      legacyHeaders: false,
-      skip: (request) =>
-        request.method !== 'POST' ||
-        request.originalUrl.split('?')[0] !== '/api/auth/refresh',
-      handler: (_request, response) =>
-        sendGatewayError(response, 429, 'Demasiados intentos de renovación'),
-    }),
+    sessionRateLimit(
+      '/api/auth/refresh',
+      30,
+      'Demasiados intentos de renovación',
+    ),
   );
   if (config.getOrThrow<boolean>('DOCS_ENABLED')) {
     const document = SwaggerModule.createDocument(
