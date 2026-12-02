@@ -343,6 +343,34 @@ export class RefreshSessionService {
       throw invalidCsrf();
   }
 
+  /**
+   * Elimina las familias cuya expiración absoluta venció hace más de
+   * `graceMs`. Pasada esa fecha ningún token de la familia es aceptado, así que
+   * ya no aporta evidencia para detectar reutilización. Primero desvincula las
+   * rotaciones porque la llave foránea entre ellas es RESTRICT.
+   */
+  async purgeExpired(
+    now = new Date(),
+    graceMs = 24 * 60 * 60_000,
+  ): Promise<number> {
+    const cutoff = new Date(now.getTime() - graceMs);
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `UPDATE refresh_sessions
+            SET replaced_by_id = NULL
+          WHERE expires_at < $1 AND replaced_by_id IS NOT NULL`,
+        [cutoff],
+      );
+      const result: unknown = await manager.query(
+        `DELETE FROM refresh_sessions WHERE expires_at < $1`,
+        [cutoff],
+      );
+      return Array.isArray(result) && typeof result[1] === 'number'
+        ? result[1]
+        : 0;
+    });
+  }
+
   private async revokeFamily(
     manager: EntityManager,
     familyId: string,

@@ -240,7 +240,8 @@ revela cuál comprobación falló. Un fallo CSRF devuelve 403
   ventana corta definida por `exp`.
 - Una tarea periódica elimina tokens vencidos conforme a la política de retención
   de auditoría; nunca elimina antes la evidencia mínima necesaria para detectar
-  reutilización dentro de la vigencia de la familia.
+  reutilización dentro de la vigencia de la familia. Auth la ejecuta cada hora y
+  borra las familias cuya expiración absoluta venció hace más de 24 horas.
 
 ## Respuestas de autenticación
 

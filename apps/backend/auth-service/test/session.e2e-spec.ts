@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { RefreshSessionService } from '../src/auth/refresh-session.service';
 import { createAuthApplication } from '../src/bootstrap';
 import { UsersService } from '../src/users/users.service';
 
@@ -88,6 +89,48 @@ describe('Refresh sessions (HTTP)', () => {
       .set('Cookie', [refreshCookie, csrfCookie])
       .set('X-CSRF-Token', cookieValue(csrfCookie));
   }
+
+  it('purges only families whose absolute expiry passed the grace period', async () => {
+    const expired = setCookies(await login().expect(200));
+    await refresh(
+      cookie(expired, 'td_refresh'),
+      cookie(expired, 'td_csrf'),
+    ).expect(200);
+    const [{ family_id: expiredFamily }] = await dataSource.query<
+      { family_id: string }[]
+    >('SELECT family_id FROM refresh_sessions LIMIT 1');
+    await dataSource.query(
+      `UPDATE refresh_sessions SET created_at = now() - interval '9 days',
+              expires_at = now() - interval '2 days'
+        WHERE family_id = $1`,
+      [expiredFamily],
+    );
+    await login().expect(200);
+
+    const removed = await app.get(RefreshSessionService).purgeExpired();
+
+    expect(removed).toBe(2);
+    const remaining = await dataSource.query<{ family_id: string }[]>(
+      'SELECT family_id FROM refresh_sessions',
+    );
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].family_id).not.toBe(expiredFamily);
+  });
+
+  it.each(['/api/auth/login/', '/api/auth/LOGIN', '/api/auth/refresh/'])(
+    'does not treat %s as an alias of a session route',
+    async (path) => {
+      const response = await request(server)
+        .post(path)
+        .send({ email: 'sesion@techdistribution.com', password: PASSWORD })
+        .expect(404);
+      expect(body(response)).toMatchObject({
+        error: true,
+        code: 'RESOURCE_NOT_FOUND',
+      });
+      expect(setCookies(response).join()).not.toContain('td_refresh=');
+    },
+  );
 
   it('stores only hashes and emits scoped cookies on login', async () => {
     const response = await login().expect(200);

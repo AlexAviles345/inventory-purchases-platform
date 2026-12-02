@@ -88,6 +88,8 @@ curl -X POST http://localhost:3001/api/auth/login -H "Content-Type: application/
 - `expiresIn` es el TTL del sistema (`systems.access_token_ttl_seconds`), limitado por `JWT_MAX_TTL_SECONDS`.
 - Contraseña incorrecta, usuario inexistente o inactivo, y usuario sin asignación al sistema responden el mismo `401 INVALID_CREDENTIALS`. Siempre se hace una verificación Argon2, aunque el usuario no exista, para no revelar la causa por tiempo de respuesta.
 - Logout, cambio de contraseña, desactivación o cambio de asignación revocan las familias afectadas e impiden nuevas renovaciones. Un access token ya emitido sigue siendo válido para el Gateway y los servicios hasta `exp` (como máximo 15 minutos con la configuración por defecto).
+- Una tarea horaria elimina las familias cuya expiración absoluta venció hace más de 24 horas. Antes de esa fecha conservan la evidencia necesaria para detectar reutilización.
+- Las rutas de sesión son exactas: `/api/auth/login/`, `/api/auth/LOGIN` o cualquier ruta de Auth con barra final responden `404 RESOURCE_NOT_FOUND`, para que no sirvan como alias que eludan el limitador del Gateway.
 
 ## Usuarios y eventos
 
