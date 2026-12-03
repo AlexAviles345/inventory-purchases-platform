@@ -65,10 +65,15 @@ export function ProductsTable({
       }),
       columnHelper.accessor('updatedAt', {
         header: 'Actualizado',
-        cell: ({ getValue }) => (
-          <span className="whitespace-nowrap text-sm text-muted-foreground">
-            {formatUtcDateTime(getValue())}
-          </span>
+        cell: ({ getValue, row }) => (
+          <div className="text-sm text-muted-foreground">
+            <span className="block whitespace-nowrap">
+              {formatUtcDateTime(getValue())}
+            </span>
+            <span className="block max-w-48 truncate text-xs">
+              por {row.original.updatedByName ?? 'usuario sin sincronizar'}
+            </span>
+          </div>
         ),
       }),
       columnHelper.display({

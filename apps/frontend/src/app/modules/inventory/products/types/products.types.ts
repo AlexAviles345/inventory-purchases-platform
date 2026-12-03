@@ -9,7 +9,10 @@ export interface InventoryProduct {
   active: boolean;
   version: number;
   createdBy: string;
+  /** Nombre visible según la proyección de Inventario; null si aún no se sincroniza. */
+  createdByName: string | null;
   updatedBy: string;
+  updatedByName: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -69,7 +69,9 @@ test('producto → orden → snapshot histórico → cancelación', async ({
         active: boolean;
         version: number;
         createdBy: string;
+        createdByName: string | null;
         updatedBy: string;
+        updatedByName: string | null;
         createdAt: string;
         updatedAt: string;
       }
@@ -155,7 +157,9 @@ test('producto → orden → snapshot histórico → cancelación', async ({
         active: true,
         version: 1,
         createdBy: USER_ID,
+        createdByName: 'Administrador E2E',
         updatedBy: USER_ID,
+        updatedByName: 'Administrador E2E',
         createdAt: NOW,
         updatedAt: NOW,
       };
@@ -290,6 +294,7 @@ test('producto → orden → snapshot histórico → cancelación', async ({
   await page.getByLabel('Existencias iniciales').fill('20');
   await page.getByRole('button', { name: 'Crear producto' }).click();
   await expect(page.getByText('Laptop Business')).toBeVisible();
+  await expect(page.getByText('por Administrador E2E')).toBeVisible();
 
   await page.getByRole('link', { name: 'Órdenes de compra' }).click();
   await page.getByRole('link', { name: 'Nueva orden' }).click();
