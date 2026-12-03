@@ -1,7 +1,8 @@
-# Modelo de datos planificado
+# Modelo de datos
 
-Este documento define el modelo lógico que deberán materializar las migraciones de
-Auth, Inventory y Purchases. Todavía no representa tablas implementadas. Los nombres
+Este documento define el modelo lógico que materializan las migraciones de Auth
+(TypeORM), Inventory (Flyway) y Purchases (Django); todas las tablas descritas están
+implementadas. Los nombres
 físicos se expresan en `snake_case`; los nombres JSON y de eventos conservan el
 contrato público en `camelCase`.
 
@@ -129,7 +130,8 @@ misma posición vuelve a la DLQ, el incidente se reabre en lugar de duplicarse.
 ## Auth (PostgreSQL)
 
 Auth es propietario de usuarios, sistemas, asignaciones y credenciales. Sus tablas
-del MVP son `users`, `systems`, `user_systems`, `auth_audit_log` y `outbox_events`.
+del MVP son `users`, `systems`, `user_systems`, `auth_audit_log`, `outbox_events` y
+`refresh_sessions`.
 
 ### `users`
 
@@ -213,10 +215,12 @@ revocación de familias de sesión. Sólo guarda hashes SHA-256.
 | `expires_at` | timestamp UTC | No | Expiración absoluta heredada de la familia |
 | `last_used_at` | timestamp UTC | Sí | Consumo exitoso de esta rotación |
 | `revoked_at` | timestamp UTC | Sí | Revocación de la fila/familia |
-| `replaced_by_id` | UUID | Sí | FK diferida a la siguiente `refresh_sessions.id` |
+| `replaced_by_id` | UUID | Sí | FK (`ON DELETE RESTRICT`) a la siguiente `refresh_sessions.id` |
 
 Índices: `UNIQUE (token_hash)`, `(family_id)` y
 `(user_id, revoked_at, expires_at)`. Nunca se almacena el refresh token original.
+Una tarea horaria elimina las filas cuya expiración absoluta venció hace más de 24
+horas; antes anula `replaced_by_id` en esas filas para respetar la FK.
 
 ## Inventory (MySQL)
 

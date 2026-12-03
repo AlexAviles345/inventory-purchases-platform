@@ -3,7 +3,7 @@
 Este documento detalla el plan técnico secuencial para implementar el microservicio de autenticación (`auth-service`) en **NestJS 11 / Node 24 / PostgreSQL**, alineado con los contratos oficiales del repositorio:
 
 - [Contrato de Auth](./auth-service.md)
-- [Modelo de datos planificado](../../architecture/data-model.md#auth-postgresql)
+- [Modelo de datos](../../architecture/data-model.md#auth-postgresql)
 - [Entrega de eventos y proyecciones](../../architecture/event-driven-communication.md)
 - [Estándar de respuestas HTTP](../../standards/api-responses.md)
 - [Estándar de access tokens y sesiones](../../standards/jwt-and-sessions.md)
@@ -52,7 +52,7 @@ Este documento detalla el plan técnico secuencial para implementar el microserv
 **Objetivo:** Materializar el esquema de Auth con migraciones versionadas.
 
 - Conexión a `postgres-auth` con `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `DB_POOL_MAX` (misma convención que Purchases): valores de `docker-compose` por defecto fuera de producción, obligatorias en producción. Documentadas en `.env.example`.
-- `src/database/migrations/`: cinco migraciones SQL escritas a mano con nombres explícitos de restricciones: `users`, `systems` (seed `INVENTORY` y `PURCHASES` con TTL 900), `user_systems` (combinaciones rol/sistema válidas, una asignación por sistema, FKs `RESTRICT`), `auth_audit_log` (append-only mediante trigger) y `outbox_events` (estados, lease y `published_at` coherentes por `CHECK`).
+- `src/database/migrations/`: seis migraciones SQL escritas a mano con nombres explícitos de restricciones: `users`, `systems` (seed `INVENTORY` y `PURCHASES` con TTL 900), `user_systems` (combinaciones rol/sistema válidas, una asignación por sistema, FKs `RESTRICT`), `auth_audit_log` (append-only mediante trigger), `outbox_events` (estados, lease y `published_at` coherentes por `CHECK`) y `refresh_sessions` (familias de refresh con hashes, añadida con la sesión renovable).
 - `src/database/entities/`: entidades con los mismos nombres de restricciones e índices; `password_hash` no se selecciona por defecto. Una prueba e2e verifica que entidades y migraciones no difieran.
 - `npm run migration:run | migration:show | migration:revert` (`show` termina con código 1 si hay pendientes); `tools/dev.mjs` aplica las migraciones de Auth antes de arrancar.
 - `/health/ready` ejecuta `SELECT 1` con timeout de 2 s y responde `503` si la base no está disponible.
@@ -98,10 +98,10 @@ Este documento detalla el plan técnico secuencial para implementar el microserv
 
 - Configuración: `JWT_SECRET` es obligatorio en todos los entornos, con la misma regla que el Gateway (al menos 32 bytes, sin valores de ejemplo). `JWT_ISSUER`, `JWT_AUDIENCE` y `JWT_MAX_TTL_SECONDS` usan por defecto los valores del estándar. `validateDatabaseEnvironment` permite que `migrate.js` funcione sin el secreto. `tools/doctor.mjs` exige el `.env` de Auth y que su `JWT_SECRET` coincida con el del Gateway y Purchases.
 - `POST /api/auth/login` (`src/auth/auth.controller.ts`, `auth.service.ts`):
-  - Recibe `{email, password, system}`; el email se normaliza y la contraseña admite como máximo 128 caracteres.
+  - Recibe `{email, password}` y `system` opcional; el email se normaliza y la contraseña admite como máximo 128 caracteres.
   - Una sola consulta trae usuario, asignación al sistema y TTL. Siempre se ejecuta una verificación Argon2, contra un hash simulado si el usuario no existe.
   - Contraseña incorrecta, usuario inexistente o inactivo, o sin asignación responden el mismo `401 INVALID_CREDENTIALS`.
-  - Responde `{accessToken, tokenType: "Bearer", expiresIn}` con `Cache-Control: no-store`.
+  - Responde `{accessToken, tokenType: "Bearer", expiresIn, tokens}` con `Cache-Control: no-store`; `tokens` trae un access token por cada sistema asignado (o solo el indicado en `system`).
 - `src/auth/token.service.ts`: firma y verifica HS256 con algoritmo, emisor y audiencia fijados por configuración, nunca tomados del token. El TTL es el del sistema limitado por `JWT_MAX_TTL_SECONDS`, y `expiresIn` = `exp - iat`.
 - `src/auth/token-claims.ts`: aplica las mismas comprobaciones que el Gateway (UUID, email, matriz rol/sistema, `iat` con 30 s de tolerancia, `exp` y TTL máximo).
 - `src/auth/admin.guard.ts`:
@@ -127,9 +127,7 @@ Este documento detalla el plan técnico secuencial para implementar el microserv
   - `GET /users/{id}`: 404 si no existe o el id no es UUID.
   - `PUT /users/{id}`: parcial con `expectedVersion`.
 - `src/users/users.dto.ts`: los DTO solo validan tipos y forma (`IS_STRING`, `IS_BOOLEAN`, `ARRAY_MAX_SIZE`, `UNKNOWN_FIELD`). Formato, política de contraseñas y matriz rol/sistema siguen en el dominio, con los mismos `details[].field`. Las respuestas nunca incluyen el hash.
-- `src/systems/`:
-  - `GET /systems` devuelve `maxAccessTokenTtlSeconds` (`JWT_MAX_TTL_SECONDS`) para que el frontend valide.
-  - `PUT /systems/{code}` acepta un TTL de 1 a `JWT_MAX_TTL_SECONDS`, o devuelve `400 OUT_OF_RANGE`. Bloquea la fila, aplica `expectedVersion` (`409 VERSION_CONFLICT`) y audita `SYSTEM_UPDATED` con el TTL anterior y el nuevo. No publica eventos y solo afecta a emisiones futuras.
+- `src/systems/` (**retirado**): `GET /systems` y `PUT /systems/{code}` se eliminaron después de esta fase junto con la pantalla de TTL del frontend. La vigencia de cada sistema queda en el valor sembrado por migración, acotado por `JWT_MAX_TTL_SECONDS`.
 - `src/common/openapi.ts`: `@ApiSuccess` describe la envoltura real (`data`, más `meta` en las listas paginadas) y `@ApiErrors` publica un ejemplo nombrado por cada código de error, agrupado por status.
 - Pruebas e2e HTTP (`test/admin.e2e-spec.ts`):
   - 401 y 403 en cada ruta;
@@ -137,7 +135,6 @@ Este documento detalla el plan técnico secuencial para implementar el microserv
   - validación de DTO y de dominio, y campos no declarados;
   - email duplicado, paginación y valores por defecto, 404;
   - `VERSION_CONFLICT` y `LAST_ACTIVE_ADMIN`;
-  - TTL aplicado al siguiente login, sus límites y su auditoría;
   - paths y ejemplos en `openapi.json`.
 
 ## Fase 6: Publicador del outbox hacia Kafka — [COMPLETADA]

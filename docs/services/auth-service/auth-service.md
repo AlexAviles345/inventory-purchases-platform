@@ -10,7 +10,7 @@ Estado: implementados PostgreSQL con migraciones, dominio de usuarios con outbox
 
 El esquema lógico completo de `users`, `systems`, `user_systems`, auditoría,
 outbox y `refresh_sessions` está en el
-[modelo de datos planificado](../../architecture/data-model.md#auth-postgresql).
+[modelo de datos](../../architecture/data-model.md#auth-postgresql).
 
 Bootstrap: comando administrativo local idempotente, fuera del HTTP público, crea el primer ADMIN desde variables temporales/secreto interactivo. No usar contraseña por defecto y no recrear/reactivar administradores existentes automáticamente. Registrar auditoría del bootstrap sin credenciales. Solo administradores gestionan usuarios/asignaciones; impedir desactivar al último administrador activo.
 

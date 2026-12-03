@@ -4,7 +4,7 @@ Aplicación web empresarial unificada (SPA monolítica modular) en **React 19 + 
 
 Estado: **Fases 1 a 6 implementadas** en `apps/frontend`; incluye el scaffold, sistema de diseño, cliente HTTP, access token en memoria, sesión renovable, login/logout, guards RBAC, Compras, Inventario, Administración, pruebas automatizadas y empaquetado Docker/Nginx. En desarrollo se ejecuta sobre Node 24 con recarga en caliente y proxy local hacia `http://localhost:3000`; el perfil edge sirve la aplicación en `http://localhost:8088` y conserva `/api/**` detrás del Gateway.
 
-> **Disponibilidad de Inventario:** la interfaz de la Fase 4 consume el contrato documentado `GET/POST /api/inventory/products` y `PUT /api/inventory/products/{id}` a través del Gateway. `inventory-service` conserva por ahora únicamente su scaffold ejecutable, por lo que esas operaciones no estarán disponibles extremo a extremo hasta implementar el dominio y los controladores correspondientes en el backend.
+> **Disponibilidad de Inventario:** la interfaz de la Fase 4 consume `GET/POST /api/inventory/products`, `GET /api/inventory/products/stats` y `PUT /api/inventory/products/{id}` a través del Gateway. `inventory-service` implementa esas rutas, así que el recorrido funciona extremo a extremo; la tabla muestra además el nombre de quien editó cada producto (`updatedByName`).
 
 > **Disponibilidad de Administración:** `auth-service` implementa `GET/POST/PUT /api/auth/users`. La interfaz de la Fase 5 consume el catálogo paginado y las operaciones de escritura de usuarios y asignaciones a través del Gateway.
 

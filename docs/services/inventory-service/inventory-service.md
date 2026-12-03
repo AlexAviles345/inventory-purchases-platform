@@ -12,7 +12,7 @@ Estado: implementados MySQL con Flyway, validación JWT/RBAC local, los endpoint
 
 Los atributos físicos previstos de productos, historial de correcciones, inbox,
 outbox y la copia local de usuarios están en el
-[modelo de datos planificado](../../architecture/data-model.md#inventory-mysql).
+[modelo de datos](../../architecture/data-model.md#inventory-mysql).
 
 | Endpoint | Acceso | Resultado |
 | --- | --- | --- |

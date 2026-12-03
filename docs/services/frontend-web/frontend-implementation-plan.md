@@ -85,11 +85,9 @@ apps/frontend/
 │   │   │   └── layout.tsx                              # Layout limpio centrado para pantallas de acceso
 │   │   │
 │   │   ├── modules/                                    # Rutas protegidas del ERP / Backoffice
-│   │   │   ├── dashboard/                              # Resumen operativo y estado de tokens por sistema
+│   │   │   ├── dashboard/                              # Resumen operativo con estadísticas de cada módulo
 │   │   │   │   ├── components/
-│   │   │   │   │   ├── ActiveSystemSessionCard.tsx
-│   │   │   │   │   └── QuickModuleAccessGrid.tsx
-│   │   │   │   ├── index.ts
+│   │   │   │   │   └── OperationalOverviewSection.tsx  # Consume solo el index.ts público de cada módulo
 │   │   │   │   └── page.tsx
 │   │   │   │
 │   │   │   ├── administration/                         # Dominio Auth (exclusivo rol ADMIN)
@@ -112,19 +110,6 @@ apps/frontend/
 │   │   │   │   │   │   └── users-admin.types.ts
 │   │   │   │   │   ├── index.ts
 │   │   │   │   │   └── page.tsx
-│   │   │   │   └── systems/                            # Configuración de sistemas y TTL de tokens
-│   │   │   │       ├── components/
-│   │   │   │       │   ├── SystemTtlEditDialog.tsx     # PUT /api/auth/systems/{code} con expectedVersion
-│   │   │   │       │   └── SystemsCatalogCards.tsx
-│   │   │   │       ├── hooks/
-│   │   │   │       │   ├── useSystemsList.ts
-│   │   │   │       │   └── useUpdateSystemTtl.ts
-│   │   │   │       ├── services/
-│   │   │   │       │   └── systems-admin.service.ts    # GET /api/auth/systems, PUT /api/auth/systems/{code}
-│   │   │   │       ├── types/
-│   │   │   │       │   └── systems-admin.types.ts
-│   │   │   │       ├── index.ts
-│   │   │   │       └── page.tsx
 │   │   │   │
 │   │   │   ├── inventory/                              # Dominio Inventory (token INVENTORY: ADMIN | INVENTORY_MANAGER)
 │   │   │   │   └── products/
@@ -340,7 +325,7 @@ La captura manual por UUID fue sustituida en la Fase 4 por un selector buscable 
 
 ### Fase 4: Módulo de Inventario (`modules/inventory/products`) — Catálogo, Stock y Control Optimista — COMPLETADA EN FRONTEND
 
-**Estado:** completada en el frontend el 17 de noviembre de 2026 contra el contrato planificado de `inventory-service`. El backend de Inventory todavía no implementa estas rutas, por lo que la validación extremo a extremo queda pendiente hasta completar su dominio y controladores.
+**Estado:** completada en el frontend el 17 de noviembre de 2026 contra el contrato de `inventory-service`, que después implementó estas rutas; el recorrido funciona extremo a extremo.
 
 **Objetivo:** Implementar la interfaz de gestión del catálogo de productos y correcciones explícitas de existencias conectada a `/api/inventory/products`.
 
@@ -361,7 +346,7 @@ La captura manual por UUID fue sustituida en la Fase 4 por un selector buscable 
   - Consumo encapsulado en `products.service.ts` de las rutas `GET`, `POST` y `PUT` del catálogo usando exclusivamente el token `INVENTORY` y el Gateway.
   - Selector buscable de productos activos exportado por la API pública del módulo de Inventario e integrado en las líneas de Compras; cae a UUID manual sin sesión de Inventario o ante indisponibilidad del catálogo.
 
-La implementación frontend está completa, pero no se considera evidencia de funcionamiento extremo a extremo mientras `inventory-service` mantenga solamente su scaffold y no exponga los endpoints documentados.
+`inventory-service` ya expone los endpoints documentados, por lo que el módulo funciona extremo a extremo; la tabla muestra también el autor de la última edición (`updatedByName`).
 
 ---
 
@@ -375,17 +360,15 @@ La implementación frontend está completa, pero no se considera evidencia de fu
   1. **Gestión de Usuarios y Asignaciones (`users/page.tsx`, `UserCreateDialog.tsx`, `UserEditSheet.tsx`):**
      - Creación de usuarios (`POST /api/auth/users`) con `email`, `displayName`, contraseña inicial y matriz de asignaciones `{ system, role }` (máximo una por sistema: `INVENTORY` con `ADMIN | INVENTORY_MANAGER` y `PURCHASES` con `ADMIN | PURCHASES_AGENT`).
      - Actualización (`PUT /api/auth/users/{id}`) con `expectedVersion`, edición de asignaciones y desactivación (`active: false`), mostrando el error de protección si se intenta desactivar al último administrador activo.
-  2. **Configuración de Sistemas y Vigencia JWT (`systems/page.tsx`, `SystemsCatalogCards.tsx`, `SystemTtlEditDialog.tsx`):**
-     - Consulta `GET /api/auth/systems` y permite actualizar la duración de futuros access tokens (`PUT /api/auth/systems/{code}` con `expectedVersion`, respetando el límite `<= JWT_MAX_TTL_SECONDS`).
+  2. **Configuración de Sistemas y Vigencia JWT — retirada:** la pantalla y los endpoints `/api/auth/systems` se eliminaron después de la fase. La vigencia de cada sistema queda en el valor sembrado por migración, acotado por `JWT_MAX_TTL_SECONDS`.
 
 - **Evidencia de cierre:**
-  - Rutas `/administration/users` y `/administration/systems` protegidas por rol `ADMIN` y cargadas de forma diferida.
+  - Ruta `/administration/users` protegida por rol `ADMIN` y cargada de forma diferida.
   - Formularios React Hook Form + Zod para creación y actualización de usuarios, normalización de correo, contraseña inicial no persistida y matriz válida de un rol por sistema.
   - Actualización de usuario con `expectedVersion`, desactivación lógica, aviso de protección del último administrador y manejo normalizado de errores del Gateway.
-  - Catálogo de sistemas con lectura de TTL, equivalencia visual en minutos y actualización concurrente mediante `expectedVersion`.
   - Catálogo paginado de usuarios con metadatos del servidor, parámetros de página en URL y refresco automático tras crear o actualizar.
 
-Las operaciones de catálogo, alta, actualización y sistemas pueden validarse extremo a extremo contra Auth.
+Las operaciones de catálogo, alta y actualización pueden validarse extremo a extremo contra Auth.
 
 ---
 

@@ -24,7 +24,7 @@ Usuarios: grupo `purchases.auth-users.v1`. Productos: grupo `purchases.inventory
 
 Los atributos físicos previstos de órdenes, líneas, idempotencia, historial, inbox
 y ambas copias locales están en el
-[modelo de datos planificado](../../architecture/data-model.md#purchases-postgresql).
+[modelo de datos](../../architecture/data-model.md#purchases-postgresql).
 
 Verificar JWT completo de PURCHASES y RBAC. Usuario conocido inactivo: 403. Token `ADMIN` cuyo rol proyectado ya no es `ADMIN`: 403. Producto conocido inactivo: 409 PRODUCT_INACTIVE. UUID válido ausente en proyección: `409 PROJECTION_NOT_READY`, Retry-After 2; sin HTTP a propietarios y sin afirmar que nunca existió. SKU y stock de la proyección no garantizan disponibilidad presente, y no se usan para descontar existencias.
 
@@ -33,6 +33,8 @@ Verificar JWT completo de PURCHASES y RBAC. Usuario conocido inactivo: 403. Toke
 | `GET /api/purchases/orders` | Listado paginado; agente solo sus órdenes |
 | `GET /api/purchases/orders/stats` | Estadísticas agregadas (`totalOrders`, `draftOrders`, `submittedOrders`, `cancelledOrders`, `submittedAmount`, `draftAmount`, `currency`, `topSuppliers`); agente acotado a sus propias órdenes y ADMIN global |
 | `POST /api/purchases/orders` | Crear DRAFT con Idempotency-Key; 201 |
+| `GET /api/purchases/orders/{id}` | Detalle con líneas (snapshots históricos y datos actuales de la proyección aparte); agente solo sus órdenes |
+| `GET /api/purchases/orders/{id}/history` | Historial auditable de versiones y transiciones de la orden |
 | `PUT /api/purchases/orders/{id}` | Editar DRAFT con expectedVersion |
 | `POST /api/purchases/orders/{id}/submit` | Congelar orden DRAFT; key y versión obligatorias |
 | `POST /api/purchases/orders/{id}/cancel` | Cancelar; key y versión obligatorias |

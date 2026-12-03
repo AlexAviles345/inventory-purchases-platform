@@ -29,9 +29,11 @@ falta, es el valor de ejemplo o mide menos de 32 bytes.
 | --- | --- | --- |
 | `PORT` | 8081 | Puerto HTTP |
 | `DOCS_ENABLED` | true | OpenAPI y Swagger; `false` en producción (la imagen Docker ya lo fija) |
+| `DB_URL` | — | URL JDBC completa (por ejemplo, con TLS en producción); si se define, reemplaza a `DB_HOST`, `DB_PORT` y `DB_NAME` |
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | 127.0.0.1, 3306, inventory_db | MySQL propio |
 | `DB_USER`, `DB_PASSWORD`, `DB_POOL_MAX` | inventory_user, inventory_password, 10 | Credenciales y pool |
-| `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_MAX_TTL_SECONDS` | — | Deben coincidir con Auth |
+| `JWT_SECRET` | — (obligatorio) | Mismo secreto que Auth, Gateway y Purchases |
+| `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_MAX_TTL_SECONDS` | techdistribution-auth, techdistribution-api, 900 | Deben coincidir con Auth |
 | `KAFKA_BOOTSTRAP_SERVERS` | 127.0.0.1:9092 | Broker de Kafka |
 | `OUTBOX_PUBLISHER_ENABLED` | true | Con `false` los eventos esperan en `outbox_events` |
 | `OUTBOX_POLL_INTERVAL_MS` | 1000 | Frecuencia del publicador |
@@ -169,8 +171,8 @@ partición de `inventory.products.events`. Genera el formato que acepta Purchase
 python manage.py import_projection_snapshot --domain product --file productos.json
 ```
 
-Después, el grupo `purchases.inventory-products.v1` debe continuar desde
-`watermark + 1` en cada partición.
+Con los consumidores de Purchases detenidos, ese comando deja el grupo
+`purchases.inventory-products.v1` en `watermark + 1` en cada partición.
 
 **`import-user-snapshot`**: carga un snapshot de usuarios de Auth con el mismo
 formato que Purchases (`{"items": [...], "watermarks": {"0": 41}}` o un arreglo).

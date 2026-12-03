@@ -137,7 +137,9 @@ Cada login exitoso crea una familia de sesión con al menos:
 
 El rol no queda congelado en el refresh token. Auth consulta la asignación actual
 en cada renovación y emite el access token con el rol vigente. `system` no puede
-cambiarse mediante refresh; para otro sistema se realiza otro login.
+cambiarse mediante refresh. Igual que el login, el refresh devuelve además en
+`tokens` un access token por cada sistema que el usuario tenga asignado en ese
+momento, para que el frontend restaure todos sus módulos con una sola sesión.
 
 Mientras tanto, Inventory y Purchases comparan el rol del access token con el de su
 proyección local: un token `ADMIN` se rechaza con `403 FORBIDDEN` en cuanto el
@@ -188,7 +190,7 @@ Los siguientes endpoints se habilitan y despliegan juntos:
 
 | Endpoint | Credencial | Comportamiento |
 | --- | --- | --- |
-| `POST /api/auth/refresh` | Cookies `td_refresh`, `td_csrf` y header `X-CSRF-Token` | Rota la sesión y devuelve otro access token |
+| `POST /api/auth/refresh` | Cookies `td_refresh`, `td_csrf` y header `X-CSRF-Token` | Rota la sesión y devuelve el access token del sistema de la sesión y, en `tokens`, los de todos los sistemas asignados vigentes |
 | `POST /api/auth/logout` | Cookies y CSRF cuando están disponibles | Revoca la familia y limpia cookies; operación idempotente |
 
 No requieren un access token vigente. Tampoco son anónimos: el refresh token y la
@@ -206,7 +208,11 @@ Login y refresh devuelven el access token dentro del
   "data": {
     "accessToken": "<jwt>",
     "tokenType": "Bearer",
-    "expiresIn": 900
+    "expiresIn": 900,
+    "tokens": [
+      { "accessToken": "<jwt INVENTORY>", "tokenType": "Bearer", "expiresIn": 900 },
+      { "accessToken": "<jwt PURCHASES>", "tokenType": "Bearer", "expiresIn": 900 }
+    ]
   }
 }
 ```

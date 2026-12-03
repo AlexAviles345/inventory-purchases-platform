@@ -32,7 +32,7 @@ npm run dev
 1. **Preparación** (`tools/setup.mjs`): instala solo lo que falte.
    - dependencias de la raíz, del Gateway y de Auth, y el binario de Kafka de Auth;
    - el `.venv` de Purchases y los frontends;
-   - los `.env` ausentes, generados desde `.env.example` con un único `JWT_SECRET` compartido por Gateway, Auth y Purchases.
+   - los `.env` ausentes, generados desde `.env.example` con un único `JWT_SECRET` compartido por Gateway, Auth, Inventory y Purchases.
 
    Nunca modifica un `.env` existente.
 

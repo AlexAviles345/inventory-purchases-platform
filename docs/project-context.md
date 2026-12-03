@@ -26,7 +26,7 @@ Aunque cada dominio funcionará como un sistema autónomo con su propia base de 
 | **Purchases** | Django REST | PostgreSQL | `purchase_orders`, `purchase_order_lines`, `idempotency_keys`, `purchase_order_history` | `user_projections`, `product_projections` | `inbox_events` |
 
 Los atributos, claves, índices, tablas inbox/outbox y la procedencia exacta de cada
-proyección están definidos en el [modelo de datos planificado](architecture/data-model.md).
+proyección están definidos en el [modelo de datos](architecture/data-model.md).
 `refresh_sessions` implementa las familias de sesión renovable y sólo conserva
 hashes de refresh/CSRF, nunca los secretos originales.
 
