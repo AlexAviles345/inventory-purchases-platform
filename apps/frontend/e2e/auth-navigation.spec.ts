@@ -67,6 +67,80 @@ async function mockLogin(page: Page, role: UserRole) {
   });
 }
 
+const DASHBOARD_STATS: Record<string, object> = {
+  '/api/auth/users/stats': {
+    totalUsers: 1,
+    activeUsers: 1,
+    inactiveUsers: 0,
+    inventoryUsers: 1,
+    purchasesUsers: 1,
+    adminUsers: 1,
+  },
+  '/api/inventory/products/stats': {
+    totalProducts: 0,
+    activeProducts: 0,
+    inactiveProducts: 0,
+    outOfStockProducts: 0,
+    totalUnitsOnHand: 0,
+    lowStockProducts: [],
+    topStockProducts: [],
+  },
+  '/api/purchases/orders/stats': {
+    totalOrders: 0,
+    draftOrders: 0,
+    submittedOrders: 0,
+    cancelledOrders: 0,
+    submittedAmount: '0.00',
+    draftAmount: '0.00',
+    currency: 'MXN',
+    topSuppliers: [],
+  },
+};
+const DASHBOARD_LISTS = new Set([
+  '/api/auth/users',
+  '/api/inventory/products',
+  '/api/purchases/orders',
+]);
+
+/**
+ * Responde las consultas del panel (estadísticas y listados vacíos) para que la
+ * prueba no dependa de servicios reales. Devuelve las rutas /api no previstas.
+ */
+async function mockDashboardData(page: Page): Promise<string[]> {
+  const unexpected: string[] = [];
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const ok = (data: unknown, meta?: object) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: false,
+          statusCode: 200,
+          message: 'Consulta exitosa',
+          data,
+          ...(meta ? { meta } : {}),
+        }),
+      });
+
+    if (route.request().method() === 'GET' && url.pathname in DASHBOARD_STATS) {
+      await ok(DASHBOARD_STATS[url.pathname]);
+      return;
+    }
+    if (
+      route.request().method() === 'GET' &&
+      DASHBOARD_LISTS.has(url.pathname)
+    ) {
+      const limit = Number(url.searchParams.get('limit') ?? 20);
+      await ok([], { page: 1, limit, total: 0, totalPages: 0 });
+      return;
+    }
+    unexpected.push(`${route.request().method()} ${url.pathname}`);
+    await route.fallback();
+  });
+  return unexpected;
+}
+
 async function login(page: Page) {
   await page.goto('/login');
   await page
@@ -82,6 +156,7 @@ async function login(page: Page) {
 test('un administrador inicia sesión una vez y ve todas sus secciones autorizadas', async ({
   page,
 }) => {
+  const unexpected = await mockDashboardData(page);
   await mockLogin(page, 'ADMIN');
 
   await login(page);
@@ -92,13 +167,16 @@ test('un administrador inicia sesión una vez y ve todas sus secciones autorizad
   await expect(
     page.getByRole('link', { name: 'Usuarios', exact: true }),
   ).toBeVisible();
+  expect(unexpected).toEqual([]);
 });
 
 test('un gestor de inventario no ve compras ni administración y recibe acceso denegado', async ({
   page,
 }) => {
+  const unexpected = await mockDashboardData(page);
   await mockLogin(page, 'INVENTORY_MANAGER');
   await login(page);
+  expect(unexpected).toEqual([]);
 
   await expect(
     page.getByRole('link', { name: 'Órdenes de compra' }),

@@ -140,6 +140,33 @@ test('producto → orden → snapshot histórico → cancelación', async ({
     });
   });
 
+  // El panel también consulta usuarios; se responde vacío para no depender de Auth.
+  await page.route('**/api/auth/users**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/stats')) {
+      await fulfill(route, {
+        totalUsers: 1,
+        activeUsers: 1,
+        inactiveUsers: 0,
+        inventoryUsers: 1,
+        purchasesUsers: 1,
+        adminUsers: 1,
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: false,
+        statusCode: 200,
+        message: 'Usuarios obtenidos exitosamente',
+        data: [],
+        meta: { page: 1, limit: 5, total: 0, totalPages: 0 },
+      }),
+    });
+  });
+
   await page.route('**/api/inventory/products**', async (route) => {
     const method = route.request().method();
     if (method === 'POST') {
