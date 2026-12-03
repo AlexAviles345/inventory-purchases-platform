@@ -44,9 +44,9 @@ La configuración se recibe desde variables de entorno o desde un archivo local
 `.env` (cargado automáticamente por `settings.py` sin sobrescribir variables ya
 presentes en el sistema); `.env.example` documenta las variables disponibles.
 
-- `DJANGO_DEBUG`: modo de desarrollo; `true` por defecto en ejecución local.
+- `DJANGO_DEBUG`: modo de desarrollo; `false` por defecto. `.env.example` (y por lo tanto el `.env` que crea `npm run setup`) lo activa con `true`.
 - `DOCS_ENABLED`: habilita OpenAPI y Swagger; debe ser `false` en producción.
-- `DJANGO_SECRET_KEY`: mínimo 32 bytes; obligatoria cuando debug está deshabilitado.
+- `DJANGO_SECRET_KEY`: mínimo 32 bytes; obligatoria con debug deshabilitado, salvo en `test`, `check` y `makemigrations`, que usan un valor de desarrollo para poder correr en CI sin `.env`.
 - `DJANGO_ALLOWED_HOSTS`: hosts separados por comas.
 - `PORT`: puerto de Gunicorn, 8000 por defecto.
 - `WEB_CONCURRENCY`: procesos de Gunicorn, 2 por defecto.
@@ -57,7 +57,7 @@ presentes en el sistema); `.env.example` documenta las variables disponibles.
 - `DB_USER`: `purchases_user` por defecto.
 - `DB_PASSWORD`: contraseña de PostgreSQL (`purchases_password` en desarrollo local; obligatoria en producción).
 - `DB_CONN_MAX_AGE`: segundos de persistencia de conexión (`60` por defecto).
-- `JWT_SECRET`: secreto HS256 compartido con Auth y Gateway (mínimo 32 bytes).
+- `JWT_SECRET`: secreto HS256 compartido con Auth, Gateway e Inventory (mínimo 32 bytes); obligatorio con las mismas excepciones que `DJANGO_SECRET_KEY`.
 - `JWT_ISSUER`: emisor esperado (`techdistribution-auth` por defecto).
 - `JWT_AUDIENCE`: audiencia esperada (`techdistribution-api` por defecto).
 - `JWT_MAX_TTL_SECONDS`: vigencia máxima permitida del access token (`900` por defecto, hasta `3600`).
@@ -104,7 +104,7 @@ Endpoints disponibles:
 - `POST http://localhost:8000/api/purchases/orders/{id}/cancel` (cancelar orden `DRAFT` o `SUBMITTED` con `Idempotency-Key` y `expectedVersion`)
 - `GET http://localhost:8000/api/purchases/orders/{id}/history` (historial auditable de versiones)
 
-Los routers DRF están configurados sin barra final (`trailing_slash=False`).
+Los routers DRF están configurados sin barra final (`trailing_slash=False`). La API responde solo JSON (sin la API navegable de DRF), también cuando la abre un navegador.
 
 ## Siguientes módulos
 

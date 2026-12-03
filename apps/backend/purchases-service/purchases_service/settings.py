@@ -66,6 +66,33 @@ def env_int(
     return value
 
 
+# Comandos locales que pueden correr sin .env (CI, revisión de migraciones, pruebas):
+# solo ellos reciben secretos y contraseña de desarrollo cuando DEBUG está apagado.
+DEV_FALLBACK_COMMANDS = frozenset({"test", "makemigrations", "check"})
+
+
+def management_command(argv: list[str] | None = None) -> str:
+    args = argv if argv is not None else sys.argv
+    return args[1] if len(args) > 1 else ""
+
+
+def resolve_secret(
+    name: str,
+    *,
+    debug: bool,
+    fallback: str,
+    error_message: str,
+    argv: list[str] | None = None,
+) -> str:
+    """Lee un secreto obligatorio; el valor de desarrollo solo aplica en local o CI."""
+    value = os.getenv(name, "").strip()
+    if not value and (debug or management_command(argv) in DEV_FALLBACK_COMMANDS):
+        value = fallback
+    if len(value.encode("utf-8")) < 32:
+        raise ImproperlyConfigured(error_message)
+    return value
+
+
 def _postgres_is_reachable(host: str, port: int, timeout: float = 0.5) -> bool:
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -75,10 +102,9 @@ def _postgres_is_reachable(host: str, port: int, timeout: float = 0.5) -> bool:
 
 
 def build_database_config(*, debug: bool, argv: list[str] | None = None) -> dict[str, object]:
-    args = argv if argv is not None else sys.argv
-    command = args[1] if len(args) > 1 else ""
+    command = management_command(argv)
     is_testing = command == "test"
-    allows_sqlite_fallback = command in {"test", "makemigrations", "check"}
+    allows_sqlite_fallback = command in DEV_FALLBACK_COMMANDS
 
     raw_engine = os.getenv("DB_ENGINE")
     engine_choice = (raw_engine or "postgresql").strip().lower()
@@ -130,22 +156,24 @@ def build_database_config(*, debug: bool, argv: list[str] | None = None) -> dict
     }
 
 
-DEBUG = env_bool("DJANGO_DEBUG", True)
+# Seguro por defecto: el modo de desarrollo se activa explícitamente con
+# DJANGO_DEBUG=true (lo trae .env.example, que npm run setup copia a .env).
+DEBUG = env_bool("DJANGO_DEBUG", False)
 DOCS_ENABLED = env_bool("DOCS_ENABLED", DEBUG)
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "").strip()
-if not SECRET_KEY and DEBUG:
-    SECRET_KEY = "development-only-secret-key-change-before-production-0000000000"
-if len(SECRET_KEY.encode("utf-8")) < 32:
-    raise ImproperlyConfigured(
-        "DJANGO_SECRET_KEY debe contener al menos 32 bytes fuera del desarrollo local"
-    )
+SECRET_KEY = resolve_secret(
+    "DJANGO_SECRET_KEY",
+    debug=DEBUG,
+    fallback="development-only-secret-key-change-before-production-0000000000",
+    error_message="DJANGO_SECRET_KEY debe contener al menos 32 bytes fuera del desarrollo local",
+)
 
-JWT_SECRET = os.getenv("JWT_SECRET", "").strip()
-if not JWT_SECRET and DEBUG:
-    JWT_SECRET = "development-only-jwt-secret-change-before-production-0000000000"
-if len(JWT_SECRET.encode("utf-8")) < 32:
-    raise ImproperlyConfigured("JWT_SECRET debe contener al menos 32 bytes")
+JWT_SECRET = resolve_secret(
+    "JWT_SECRET",
+    debug=DEBUG,
+    fallback="development-only-jwt-secret-change-before-production-0000000000",
+    error_message="JWT_SECRET debe contener al menos 32 bytes",
+)
 
 JWT_ISSUER = os.getenv("JWT_ISSUER", "techdistribution-auth").strip()
 if not JWT_ISSUER:
@@ -221,6 +249,8 @@ REST_FRAMEWORK = {
         "core.permissions.PurchasesAccessPermission",
     ],
     "EXCEPTION_HANDLER": "core.exception_handler.purchases_exception_handler",
+    # Solo JSON: sin la API navegable de DRF, que expondría formularios HTML.
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "UNAUTHENTICATED_USER": None,
 }

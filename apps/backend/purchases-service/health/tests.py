@@ -5,7 +5,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, override_settings
 
 from health.management.commands.runserver import Command as RunserverCommand
-from purchases_service.settings import build_database_config
+from purchases_service.settings import build_database_config, resolve_secret
 
 
 class FoundationTests(SimpleTestCase):
@@ -87,6 +87,38 @@ class FoundationTests(SimpleTestCase):
             self.assertRaises(ImproperlyConfigured),
         ):
             build_database_config(debug=False, argv=["gunicorn"])
+
+    def test_development_secrets_only_apply_in_debug_or_local_commands(self):
+        options = {
+            "debug": False,
+            "fallback": "development-only-secret-0000000000000000000000",
+            "error_message": "JWT_SECRET debe contener al menos 32 bytes",
+        }
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaisesMessage(ImproperlyConfigured, "JWT_SECRET"):
+                resolve_secret("JWT_SECRET", argv=["gunicorn"], **options)
+            with self.assertRaises(ImproperlyConfigured):
+                resolve_secret("JWT_SECRET", argv=["manage.py", "runserver"], **options)
+            for command in ("test", "check", "makemigrations"):
+                self.assertEqual(
+                    resolve_secret("JWT_SECRET", argv=["manage.py", command], **options),
+                    options["fallback"],
+                )
+            self.assertEqual(
+                resolve_secret("JWT_SECRET", argv=["gunicorn"], **{**options, "debug": True}),
+                options["fallback"],
+            )
+
+        with patch.dict("os.environ", {"JWT_SECRET": "corto"}, clear=True):
+            with self.assertRaises(ImproperlyConfigured):
+                resolve_secret("JWT_SECRET", argv=["manage.py", "test"], **options)
+
+    def test_api_responds_only_with_json_even_for_browsers(self):
+        response = self.client.get(
+            "/api/purchases/orders", HTTP_ACCEPT="text/html,application/xhtml+xml,*/*;q=0.8"
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response["Content-Type"], "application/json")
 
     def test_runserver_displays_swagger_and_openapi_links_on_bind(self):
         stdout = StringIO()
