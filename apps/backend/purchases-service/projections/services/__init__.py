@@ -2,6 +2,7 @@
 
 from projections.services.bootstrap_service import (
     SnapshotBootstrapReport,
+    SnapshotValidationError,
     import_projection_snapshot,
 )
 from projections.services.projection_ingestor import (
@@ -18,6 +19,7 @@ __all__ = [
     "IngestionResult",
     "PermanentEventValidationError",
     "SnapshotBootstrapReport",
+    "SnapshotValidationError",
     "ValidatedDomainEvent",
     "import_projection_snapshot",
     "ingest_domain_event",

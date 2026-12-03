@@ -76,12 +76,14 @@ El supervisor raíz (`npm run dev` o `npm run dev:apps`) inicia ambos consumidor
 
 Cada mensaje se ingesta en una transacción (inbox + proyección) con hasta cinco reintentos ante fallos transitorios; después, o ante un error de schema, va a la DLQ. El commit del offset ocurre fuera de esos reintentos: si Kafka no lo acepta, el consumidor se detiene sin enviar a la DLQ un evento que ya se aplicó, y al reiniciarse relee el mensaje, que el inbox reconoce como duplicado.
 
-Para importar un snapshot JSON consistente con watermarks por partición:
+Para importar un snapshot JSON consistente con watermarks por partición (formato `{"items": [...], "watermarks": {"0": 41}}` o un arreglo, como el que genera `export-product-snapshot` de Inventory):
 
 ```powershell
 python manage.py import_projection_snapshot --domain user --file snapshot-users.json
-python manage.py import_projection_snapshot --domain product --file snapshot-products.json
+python manage.py import_projection_snapshot --domain product --file snapshot-products.json [--skip-offsets]
 ```
+
+El comando se ejecuta **con los consumidores de Purchases detenidos**. Valida todo el archivo con el mismo JSON Schema de los eventos, sin convertir tipos (si un elemento es inválido no importa nada), aplica todo en una transacción y solo reemplaza versiones menores, así que repetirlo no cambia nada. Con watermarks deja el grupo del consumidor (`purchases.auth-users.v1` o `purchases.inventory-products.v1`) en `watermark + 1` por partición para que, al arrancar, reproduzca solo los eventos posteriores; `--skip-offsets` lo deja como está. Si Kafka rechaza el cambio (por ejemplo, porque un consumidor sigue conectado), las proyecciones ya quedaron importadas y el comando termina con error: detén los consumidores y repítelo.
 
 Para generar un token JWT `HS256` de prueba en desarrollo local (`DJANGO_DEBUG=true`) y poblar automáticamente el usuario y 3 productos de muestra en las proyecciones locales (sin necesitar que `auth-service` o `inventory-service` estén encendidos):
 

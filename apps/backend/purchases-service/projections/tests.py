@@ -4,8 +4,9 @@ import uuid
 from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db import DatabaseError, IntegrityError, transaction
 from django.test import TestCase
 
@@ -17,6 +18,7 @@ from projections.consumers import (
     KafkaRecord,
     ProjectionConsumerWorker,
 )
+from projections.consumers.offsets import OffsetMoveError, move_consumer_group_offsets
 from projections.models import (
     InboxEvent,
     InboxOutcome,
@@ -26,6 +28,7 @@ from projections.models import (
 )
 from projections.services import (
     PermanentEventValidationError,
+    SnapshotValidationError,
     import_projection_snapshot,
     ingest_domain_event,
     parse_and_validate_event,
@@ -618,13 +621,139 @@ class SnapshotBootstrapTests(TestCase):
 
         try:
             out = StringIO()
-            call_command(
-                "import_projection_snapshot",
-                domain="product",
-                file=str(tmp_path),
-                stdout=out,
-            )
+            with patch(
+                "projections.consumers.offsets.move_consumer_group_offsets",
+                return_value={0: 46},
+            ) as move:
+                call_command(
+                    "import_projection_snapshot",
+                    domain="product",
+                    file=str(tmp_path),
+                    stdout=out,
+                )
             self.assertIn("applied=1", out.getvalue())
             self.assertTrue(ProductProjection.objects.filter(product_id=pid).exists())
+            move.assert_called_once()
+            self.assertEqual(move.call_args.kwargs["spec"], PRODUCTS_CONSUMER_SPEC)
+            self.assertEqual(move.call_args.kwargs["watermarks"], {0: 45})
+            self.assertIn("purchases.inventory-products.v1", out.getvalue())
         finally:
             tmp_path.unlink(missing_ok=True)
+
+
+def _snapshot_user(**overrides) -> dict:
+    item = {
+        "userId": str(uuid.uuid4()),
+        "email": "agente@techdistribution.com",
+        "displayName": "Agente Compras",
+        "active": True,
+        "assignments": [{"system": "PURCHASES", "role": "PURCHASES_AGENT"}],
+        "entityVersion": 1,
+    }
+    item.update(overrides)
+    return item
+
+
+class SnapshotValidationAndOffsetsTests(TestCase):
+    def _write_snapshot(self, payload) -> Path:
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".json", encoding="utf-8", delete=False
+        ) as tmp:
+            json.dump(payload, tmp)
+        path = Path(tmp.name)
+        self.addCleanup(path.unlink, missing_ok=True)
+        return path
+
+    def test_rejects_the_whole_file_without_coercing_types(self):
+        invalid_items = [
+            _snapshot_user(active="false"),
+            _snapshot_user(entityVersion="2"),
+            _snapshot_user(entityVersion=True),
+            _snapshot_user(assignments=[{"system": "PURCHASES", "role": "SUPERUSER"}]),
+            _snapshot_user(email="sin-arroba"),
+            _snapshot_user(extra=1),
+            {"userId": str(uuid.uuid4())},
+            "no-es-objeto",
+        ]
+        for invalid in invalid_items:
+            valid = _snapshot_user()
+            with self.subTest(item=invalid), self.assertRaises(SnapshotValidationError) as ctx:
+                import_projection_snapshot(domain="user", items=[valid, invalid])
+            self.assertIn("items[1]", str(ctx.exception))
+            self.assertFalse(UserProjection.objects.filter(user_id=valid["userId"]).exists())
+
+    def test_rejects_invalid_watermarks(self):
+        for watermarks in ({"0": "5"}, {"0": True}, {"0": -2}, {"a": 1}, [1]):
+            with self.subTest(watermarks=watermarks), self.assertRaises(SnapshotValidationError):
+                import_projection_snapshot(
+                    domain="user", items=[_snapshot_user()], watermarks=watermarks
+                )
+        self.assertEqual(UserProjection.objects.count(), 0)
+
+    def test_skip_offsets_leaves_the_consumer_group_untouched(self):
+        path = self._write_snapshot({"items": [_snapshot_user()], "watermarks": {"0": 3}})
+        out = StringIO()
+        with patch("projections.consumers.offsets.move_consumer_group_offsets") as move:
+            call_command(
+                "import_projection_snapshot",
+                domain="user",
+                file=str(path),
+                skip_offsets=True,
+                stdout=out,
+            )
+        move.assert_not_called()
+        self.assertIn("Offsets del consumidor sin cambios", out.getvalue())
+
+    def test_reports_imported_data_when_the_group_cannot_be_moved(self):
+        item = _snapshot_user()
+        path = self._write_snapshot({"items": [item], "watermarks": {"1": 9}})
+        with (
+            patch(
+                "projections.consumers.offsets.move_consumer_group_offsets",
+                side_effect=OffsetMoveError("GROUP_NOT_EMPTY"),
+            ),
+            self.assertRaisesMessage(CommandError, "se importaron, pero no se pudo mover"),
+        ):
+            call_command(
+                "import_projection_snapshot", domain="user", file=str(path), stdout=StringIO()
+            )
+        self.assertTrue(UserProjection.objects.filter(user_id=item["userId"]).exists())
+
+    def test_invalid_snapshot_command_reports_that_nothing_was_imported(self):
+        path = self._write_snapshot([_snapshot_user(active="si")])
+        with self.assertRaisesMessage(CommandError, "No se importó nada"):
+            call_command(
+                "import_projection_snapshot", domain="user", file=str(path), stdout=StringIO()
+            )
+
+    def test_moves_each_partition_to_the_offset_after_its_watermark(self):
+        requests = []
+
+        class FakeFuture:
+            def __init__(self, result):
+                self._result = result
+
+            def result(self, timeout=None):
+                return self._result
+
+        class FakeAdmin:
+            def __init__(self, config):
+                self.config = config
+
+            def alter_consumer_group_offsets(self, groups, request_timeout=None):
+                requests.extend(groups)
+                return {group.group_id: FakeFuture(group) for group in groups}
+
+        with patch("confluent_kafka.admin.AdminClient", FakeAdmin):
+            moved = move_consumer_group_offsets(
+                spec=USERS_CONSUMER_SPEC,
+                watermarks={0: 41, 1: -1},
+                bootstrap_servers="kafka:9092",
+            )
+
+        self.assertEqual(moved, {0: 42, 1: 0})
+        self.assertEqual(requests[0].group_id, USERS_CONSUMER_SPEC.consumer_group)
+        self.assertEqual(
+            [(tp.topic, tp.partition, tp.offset) for tp in requests[0].topic_partitions],
+            [(USERS_CONSUMER_SPEC.topic, 0, 42), (USERS_CONSUMER_SPEC.topic, 1, 0)],
+        )
