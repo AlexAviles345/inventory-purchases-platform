@@ -12,21 +12,26 @@ PURCHASES_SYSTEM_CODE = "PURCHASES"
 ALLOWED_PURCHASES_ROLES = frozenset({"ADMIN", "PURCHASES_AGENT"})
 
 
-def _has_valid_purchases_assignment(assignments: Any) -> bool:
+def _projected_purchases_role(assignments: Any) -> str | None:
+    """Rol PURCHASES válido de la proyección local, o None si no tiene asignación."""
     if not isinstance(assignments, list):
-        return False
+        return None
     for entry in assignments:
         if (
             isinstance(entry, dict)
             and entry.get("system") == PURCHASES_SYSTEM_CODE
             and entry.get("role") in ALLOWED_PURCHASES_ROLES
         ):
-            return True
-    return False
+            return str(entry["role"])
+    return None
 
 
 class PurchasesAccessPermission(BasePermission):
-    """Verifica RBAC del token para PURCHASES y estado/asignación en user_projections."""
+    """Verifica RBAC del token para PURCHASES y estado/asignación en user_projections.
+
+    El rol del token no puede superar al proyectado: un token ADMIN emitido antes de
+    bajar de rol al usuario deja de servir en cuanto llega el evento de Auth.
+    """
 
     def has_permission(self, request: Request, view: Any) -> bool:
         actor = request.user
@@ -43,9 +48,15 @@ class PurchasesAccessPermission(BasePermission):
         if not projection.active:
             raise ForbiddenDomainError("El usuario se encuentra inactivo")
 
-        if not _has_valid_purchases_assignment(projection.assignments):
+        projected_role = _projected_purchases_role(projection.assignments)
+        if projected_role is None:
             raise ForbiddenDomainError(
                 "El usuario no tiene una asignación activa para el sistema de compras"
+            )
+
+        if actor.role == "ADMIN" and projected_role != "ADMIN":
+            raise ForbiddenDomainError(
+                "Tu rol en el sistema de compras cambió. Vuelve a iniciar sesión"
             )
 
         request.user_projection = projection  # type: ignore[attr-defined]

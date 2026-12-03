@@ -369,6 +369,39 @@ class PurchasesRbacAndProjectionPermissionTests(TestCase):
         self.assertEqual(response_no_assign.status_code, 403)
         self.assertEqual(response_no_assign.data["code"], ErrorCode.FORBIDDEN)
 
+    def test_admin_token_requires_admin_role_in_projection(self):
+        projection = UserProjection.objects.create(
+            user_id=self.user_id,
+            email="compras@techdistribution.com",
+            display_name="Agente Compras",
+            active=True,
+            assignments=[{"system": "PURCHASES", "role": "PURCHASES_AGENT"}],
+            entity_version=1,
+            source_event_id=uuid.uuid4(),
+            source_event_at=self.now,
+            projected_at=self.now,
+        )
+        admin_token = self._make_token(role="ADMIN")
+
+        def get_orders(token: str):
+            return self.view(
+                self.api_factory.get(
+                    "/api/purchases/orders",
+                    HTTP_AUTHORIZATION=f"Bearer {token}",
+                )
+            )
+
+        degraded = get_orders(admin_token)
+        self.assertEqual(degraded.status_code, 403)
+        self.assertEqual(degraded.data["code"], ErrorCode.FORBIDDEN)
+        self.assertIn("rol", degraded.data["message"])
+
+        projection.assignments = [{"system": "PURCHASES", "role": "ADMIN"}]
+        projection.save()
+        self.assertEqual(get_orders(admin_token).status_code, 200)
+        # Un token de rol menor que el proyectado sigue siendo válido hasta vencer.
+        self.assertEqual(get_orders(self._make_token()).status_code, 200)
+
     def test_allows_active_projected_user_and_enforces_order_ownership(self):
         UserProjection.objects.create(
             user_id=self.user_id,

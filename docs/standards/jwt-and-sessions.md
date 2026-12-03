@@ -139,6 +139,11 @@ El rol no queda congelado en el refresh token. Auth consulta la asignación actu
 en cada renovación y emite el access token con el rol vigente. `system` no puede
 cambiarse mediante refresh; para otro sistema se realiza otro login.
 
+Mientras tanto, Inventory y Purchases comparan el rol del access token con el de su
+proyección local: un token `ADMIN` se rechaza con `403 FORBIDDEN` en cuanto el
+evento de Auth deja al usuario con un rol menor. Un token de rol menor que el
+proyectado sigue siendo válido hasta vencer, porque no concede más de lo asignado.
+
 ### Vigencia
 
 - `REFRESH_TOKEN_TTL_SECONDS` usa 604800 segundos (7 días) por defecto.

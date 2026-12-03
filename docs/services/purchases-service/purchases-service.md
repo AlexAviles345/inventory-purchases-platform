@@ -26,7 +26,7 @@ Los atributos físicos previstos de órdenes, líneas, idempotencia, historial, 
 y ambas copias locales están en el
 [modelo de datos planificado](../../architecture/data-model.md#purchases-postgresql).
 
-Verificar JWT completo de PURCHASES y RBAC. Usuario conocido inactivo: 403. Producto conocido inactivo: 409 PRODUCT_INACTIVE. UUID válido ausente en proyección: `409 PROJECTION_NOT_READY`, Retry-After 2; sin HTTP a propietarios y sin afirmar que nunca existió. SKU y stock de la proyección no garantizan disponibilidad presente, y no se usan para descontar existencias.
+Verificar JWT completo de PURCHASES y RBAC. Usuario conocido inactivo: 403. Token `ADMIN` cuyo rol proyectado ya no es `ADMIN`: 403. Producto conocido inactivo: 409 PRODUCT_INACTIVE. UUID válido ausente en proyección: `409 PROJECTION_NOT_READY`, Retry-After 2; sin HTTP a propietarios y sin afirmar que nunca existió. SKU y stock de la proyección no garantizan disponibilidad presente, y no se usan para descontar existencias.
 
 | Endpoint | Comportamiento |
 | --- | --- |
