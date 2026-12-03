@@ -74,6 +74,8 @@ python manage.py consume_projections --domain product
 
 El supervisor raíz (`npm run dev` o `npm run dev:apps`) inicia ambos consumidores junto con el servidor Django. Los comandos manuales son útiles cuando se ejecuta Purchases de forma aislada.
 
+Cada mensaje se ingesta en una transacción (inbox + proyección) con hasta cinco reintentos ante fallos transitorios; después, o ante un error de schema, va a la DLQ. El commit del offset ocurre fuera de esos reintentos: si Kafka no lo acepta, el consumidor se detiene sin enviar a la DLQ un evento que ya se aplicó, y al reiniciarse relee el mensaje, que el inbox reconoce como duplicado.
+
 Para importar un snapshot JSON consistente con watermarks por partición:
 
 ```powershell

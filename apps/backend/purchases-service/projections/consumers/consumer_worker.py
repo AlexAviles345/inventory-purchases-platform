@@ -81,19 +81,6 @@ class ProjectionConsumerWorker:
                     offset_value=record.offset,
                     partition_key=record.key,
                 )
-                next_offset = record.offset + 1
-                self.controller.commit_offset(
-                    record.topic,
-                    record.partition,
-                    next_offset,
-                )
-                status_label = "COMMITTED" if attempt == 1 else "COMMITTED_AFTER_RETRY"
-                return RecordProcessingReport(
-                    status=status_label,
-                    attempts=attempt,
-                    committed_offset=next_offset,
-                    ingestion_result=result,
-                )
             except PermanentEventValidationError as perm_exc:
                 return self._isolate_to_dlq(
                     record=record,
@@ -110,6 +97,20 @@ class ProjectionConsumerWorker:
                     self.sleep_fn(delay)
                 finally:
                     self.controller.resume_partition(record.topic, record.partition)
+            else:
+                # La ingesta ya está confirmada en la base. El commit del offset queda
+                # fuera de los reintentos: si falla, la excepción se propaga y detiene
+                # el consumidor sin enviar a la DLQ un evento válido; al reanudar, el
+                # mensaje se relee y el inbox lo reconoce como duplicado.
+                next_offset = record.offset + 1
+                self.controller.commit_offset(record.topic, record.partition, next_offset)
+                status_label = "COMMITTED" if attempt == 1 else "COMMITTED_AFTER_RETRY"
+                return RecordProcessingReport(
+                    status=status_label,
+                    attempts=attempt,
+                    committed_offset=next_offset,
+                    ingestion_result=result,
+                )
 
         assert last_error is not None
         return self._isolate_to_dlq(

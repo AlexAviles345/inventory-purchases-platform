@@ -515,6 +515,53 @@ class ProjectionConsumerWorkerTests(TestCase):
 
         self.assertEqual(controller.committed, [])
 
+    def test_commit_failure_after_ingestion_propagates_without_retry_or_dlq(self):
+        class FailingCommitController(FakePartitionController):
+            def commit_offset(self, topic: str, partition: int, next_offset: int) -> None:
+                raise RuntimeError("Coordinador del grupo no disponible")
+
+        controller = FailingCommitController()
+        dlq = FakeDlqPublisher()
+        slept: list[float] = []
+        ingested: list[int] = []
+
+        def ingestor(**kwargs):
+            ingested.append(kwargs["offset_value"])
+            return ingest_domain_event(**kwargs)
+
+        worker = ProjectionConsumerWorker(
+            spec=USERS_CONSUMER_SPEC,
+            controller=controller,
+            dlq_publisher=dlq,
+            sleep_fn=slept.append,
+            jitter_fn=lambda: 0.0,
+            ingestor_fn=ingestor,
+        )
+        user_evt = _build_user_event()
+        record = KafkaRecord(
+            topic=USERS_CONSUMER_SPEC.topic,
+            partition=0,
+            offset=30,
+            key=user_evt["aggregateId"],
+            value=json.dumps(user_evt).encode("utf-8"),
+        )
+
+        with self.assertRaisesMessage(RuntimeError, "Coordinador del grupo no disponible"):
+            worker.process_record(record)
+
+        self.assertEqual(ingested, [30])
+        self.assertEqual(slept, [])
+        self.assertEqual(dlq.published, [])
+        self.assertTrue(UserProjection.objects.filter(user_id=user_evt["aggregateId"]).exists())
+
+        # Al releer el mensaje tras reanudar, el inbox lo reconoce y solo se confirma.
+        retry_controller = FakePartitionController()
+        worker.controller = retry_controller
+        report = worker.process_record(record)
+        self.assertEqual(report.status, "COMMITTED")
+        self.assertEqual(retry_controller.committed, [(USERS_CONSUMER_SPEC.topic, 0, 31)])
+        self.assertEqual(InboxEvent.objects.filter(event_id=user_evt["eventId"]).count(), 1)
+
 
 class SnapshotBootstrapTests(TestCase):
     def test_import_projection_snapshot_and_management_command(self):
