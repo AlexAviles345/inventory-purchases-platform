@@ -1,0 +1,120 @@
+# App de Compras
+
+Estado: **propuesta para revisión**. Forma parte del
+[plan de tres frontends](../README.md); la sesión compartida, el mismo origen,
+los workspaces y la infraestructura se describen ahí.
+
+## Para quién
+
+- **`PURCHASES_AGENT`.** Agentes que arman órdenes a proveedores, las envían o
+  las cancelan. Solo ven y operan sus propias órdenes.
+- **`ADMIN` con asignación `PURCHASES`.** Ve y opera todas las órdenes y puede
+  filtrar por solicitante.
+
+Se diseña primero para escritorio, porque armar órdenes de varias líneas es
+trabajo de captura, y también funciona en tablet. Se instala como PWA propia
+("TechDistribution Compras").
+
+| Dato | Valor |
+| --- | --- |
+| Carpeta | `apps/frontend/purchases-app` |
+| Ruta pública | `/compras/` |
+| Puerto de desarrollo | `5175`, accedido por el proxy de `5173` |
+| Sistema JWT | `PURCHASES` |
+| Login | `POST /api/auth/login` con `system: "PURCHASES"` |
+| Código reutilizado | `packages/core` y `packages/purchases` |
+
+## Pantallas y endpoints
+
+Las rutas de UI son relativas a `/compras/`.
+
+| Pantalla | Ruta | Endpoints | Estado |
+| --- | --- | --- | --- |
+| Inicio de sesión | `login` | `POST /api/auth/login`, `POST /api/auth/refresh` | Existe |
+| Sin acceso | `sin-acceso` | Ninguno; usa los sistemas de `tokens[]` | Solo frontend |
+| Resumen | `/` | `GET /api/purchases/orders/stats` (el agente ve solo lo suyo) | Existe |
+| Órdenes | `ordenes` | `GET /api/purchases/orders` (`page`, `limit`, `status`, `requesterId` para `ADMIN`) | Existe |
+| Búsqueda de órdenes | Filtros en `ordenes` | `search`, `createdFrom`, `createdTo` | Filtros nuevos, [E5](../new-endpoints.md#e5-filtros-en-get-apipurchasesorders) (P2) |
+| Nueva orden | `ordenes/nueva` | `POST /api/purchases/orders` con `Idempotency-Key` | Existe |
+| Selector de productos | Dentro de cada línea | `GET /api/purchases/products` | Nuevo, [E1](../new-endpoints.md#e1-get-apipurchasesproducts) (P1) |
+| Proveedor | Campo de la orden | `GET /api/purchases/suppliers` | Nuevo, [E6](../new-endpoints.md#e6-get-apipurchasessuppliers) (P3) |
+| Detalle | `ordenes/:id` | `GET /api/purchases/orders/{id}` | Existe |
+| Historial | `ordenes/:id/historial` | `GET /api/purchases/orders/{id}/history` | Existe |
+| Editar borrador | `ordenes/:id/editar` | `PUT /api/purchases/orders/{id}` con `expectedVersion` | Existe |
+| Enviar y cancelar | Acciones del detalle | `POST .../submit`, `POST .../cancel` con `Idempotency-Key` y `expectedVersion` | Existe |
+| Perfil y salida | Menú del encabezado | `GET /api/auth/me` (P2, [E2](../new-endpoints.md#e2-get-apiauthme)), `POST /api/auth/logout` | Logout existe |
+
+## Por qué E1 bloquea esta app
+
+El formulario actual de órdenes busca productos con el selector del módulo de
+Inventario, que consulta `GET /api/inventory/products` con el token `INVENTORY`.
+Un `PURCHASES_AGENT` no tiene ese token y hoy ve un campo donde debe escribir el
+UUID del producto. La app de Compras nunca usa el token `INVENTORY`: busca en el
+catálogo que Purchases ya mantiene en su proyección, mediante E1. Sin E1, la app
+no puede armar órdenes de forma usable.
+
+## Reglas de negocio que la app respeta
+
+- **Dinero exacto.** Precios e importes se calculan con `decimal.js` y se envían
+  como texto con dos decimales (`"1250.50"`). El total definitivo lo calcula el
+  servidor; el de la app es una vista previa.
+- **Límites de la orden.** Proveedor obligatorio de 1 a 200 caracteres, moneda
+  `MXN`, de 1 a 100 líneas, cantidad entera mayor que 0, precio positivo con dos
+  decimales como máximo y sin productos repetidos.
+- **Idempotencia.** Crear, enviar y cancelar generan una `Idempotency-Key` por
+  intención y la conservan mientras el intento esté pendiente. Si la red falla,
+  reintentar no duplica la orden. Si el usuario cambia el formulario, se genera
+  una key nueva.
+- **Control optimista.** Editar, enviar y cancelar envían `expectedVersion`. Ante
+  `409 VERSION_CONFLICT`, la app recarga la orden y avisa que alguien más la
+  cambió.
+- **Transiciones.** Solo `DRAFT` se edita; `DRAFT` pasa a `SUBMITTED`; `DRAFT` y
+  `SUBMITTED` pasan a `CANCELLED`, que es terminal. La app oculta las acciones
+  que no aplican al estado.
+- **Proyecciones atrasadas.** `409 PROJECTION_NOT_READY` se reintenta respetando
+  `Retry-After` con el aviso "Sincronizando catálogo"; `409 PRODUCT_INACTIVE`
+  marca la línea del producto desactivado.
+- **Existencia reportada.** El catálogo de E1 trae `stockOnHand` de la
+  proyección. La app lo muestra como "existencia reportada" y no limita
+  cantidades con él: comprar sirve justamente para reponer.
+- **Snapshots históricos.** El detalle muestra siempre SKU, nombre, precio e
+  importe congelados en la línea; si el catálogo actual difiere, lo muestra
+  aparte como aviso.
+- **Propiedad.** El agente solo ve sus órdenes; el filtro por solicitante solo
+  aparece para `ADMIN`.
+
+## Diseño para captura
+
+- **Teclado primero.** Agregar línea, elegir producto y pasar a cantidad y precio
+  sin usar el ratón.
+- **Borrador seguro.** Una orden se guarda como `DRAFT` antes de enviarla; enviar
+  pide confirmación con el total.
+- **Red inestable.** La idempotencia permite reintentar sin miedo; la app indica
+  "Reintentando" en lugar de mostrar un error si el reintento sigue en curso.
+- **Sin escrituras offline.** Sin red, la app muestra su página offline y no
+  encola órdenes.
+
+## Criterios de aceptación
+
+1. Comparte la sesión con la consola y con Inventario bajo el mismo origen; dos
+   apps abiertas renovando a la vez no revocan la sesión.
+2. Un usuario sin sistema `PURCHASES` recibe el 401 genérico al iniciar sesión, o
+   la pantalla "Sin acceso" si ya tenía sesión.
+3. Un `PURCHASES_AGENT` sin asignación de Inventario busca y elige productos por
+   SKU o nombre (requiere E1) y nunca envía peticiones a `/api/inventory`.
+4. Crear, enviar y cancelar son idempotentes ante reintentos y respetan
+   `expectedVersion`.
+5. Los importes coinciden al centavo con los del servidor.
+6. Cerrar sesión deja a las otras apps en su login sin esperar al siguiente
+   refresh.
+7. Se instala como PWA con alcance `/compras/` y no la intercepta el worker de la
+   consola.
+8. Tiene formato, lint, tipos, Vitest y Playwright en CI, y su imagen Docker sin
+   root, igual que la consola.
+
+## Fuera de alcance
+
+- Catálogo de proveedores con alta y edición: fuera del modelo MVP. E6 solo
+  sugiere nombres ya usados.
+- Recepción de mercancía, reservas y movimientos de stock: fuera del MVP.
+- Escrituras offline.
