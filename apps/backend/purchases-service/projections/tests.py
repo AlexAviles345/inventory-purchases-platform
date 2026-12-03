@@ -20,6 +20,7 @@ from projections.consumers import (
 )
 from projections.consumers.offsets import OffsetMoveError, move_consumer_group_offsets
 from projections.models import (
+    DlqIncident,
     InboxEvent,
     InboxOutcome,
     ProductProjection,
@@ -420,6 +421,43 @@ class ProjectionConsumerWorkerTests(TestCase):
         self.assertEqual(len(dlq.published), 1)
         self.assertEqual(dlq.published[0][0], USERS_CONSUMER_SPEC.dlq_topic)
         self.assertEqual(controller.committed, [(USERS_CONSUMER_SPEC.topic, 0, 51)])
+        incident = DlqIncident.objects.get(offset_value=50)
+        self.assertEqual(incident.consumer_group, USERS_CONSUMER_SPEC.consumer_group)
+        self.assertEqual(incident.dlq_topic, USERS_CONSUMER_SPEC.dlq_topic)
+        self.assertEqual(incident.error_type, "PermanentEventValidationError")
+        self.assertIsNone(incident.resolved_at)
+
+        # La misma posición que vuelve a la DLQ reabre su incidente sin duplicarlo.
+        DlqIncident.objects.filter(pk=incident.pk).update(resolved_at=incident.failed_at)
+        worker.process_record(record)
+        self.assertEqual(DlqIncident.objects.filter(offset_value=50).count(), 1)
+        self.assertIsNone(DlqIncident.objects.get(offset_value=50).resolved_at)
+
+    def test_incident_registration_failure_does_not_block_the_partition(self):
+        controller = FakePartitionController()
+        dlq = FakeDlqPublisher()
+
+        def broken_recorder(**kwargs):
+            raise DatabaseError("Base de datos caída")
+
+        worker = ProjectionConsumerWorker(
+            spec=USERS_CONSUMER_SPEC,
+            controller=controller,
+            dlq_publisher=dlq,
+            sleep_fn=lambda _: None,
+            jitter_fn=lambda: 0.0,
+            incident_recorder=broken_recorder,
+        )
+        record = KafkaRecord(
+            topic=USERS_CONSUMER_SPEC.topic, partition=0, offset=60, key="x", value=b"{}"
+        )
+        with self.assertLogs("projections.consumers.consumer_worker", level="ERROR") as logs:
+            report = worker.process_record(record)
+
+        self.assertEqual(report.status, "ISOLATED_DLQ")
+        self.assertEqual(len(dlq.published), 1)
+        self.assertEqual(controller.committed, [(USERS_CONSUMER_SPEC.topic, 0, 61)])
+        self.assertTrue(any("ALERTA DLQ" in line for line in logs.output))
 
     def test_transient_error_retries_with_backoff_and_commits_on_recovery(self):
         controller = FakePartitionController()

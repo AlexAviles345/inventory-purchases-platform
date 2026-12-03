@@ -4,7 +4,7 @@ Servicio de compras de TechDistribution sobre Django 6.0.10, Django REST Framewo
 3.17.2, PostgreSQL (`psycopg` 3.3.8) y Python 3.14. Cuenta con la configuración de
 base de datos, el modelo de datos completo (`purchase_orders`, `purchase_order_lines`,
 `idempotency_keys`, `purchase_order_history`, `user_projections`,
-`product_projections`, `inbox_events`) y sus migraciones iniciales.
+`product_projections`, `inbox_events`, `dlq_incidents`) y sus migraciones.
 
 ## Requisitos
 
@@ -74,7 +74,7 @@ python manage.py consume_projections --domain product
 
 El supervisor raíz (`npm run dev` o `npm run dev:apps`) inicia ambos consumidores junto con el servidor Django. Los comandos manuales son útiles cuando se ejecuta Purchases de forma aislada.
 
-Cada mensaje se ingesta en una transacción (inbox + proyección) con hasta cinco reintentos ante fallos transitorios; después, o ante un error de schema, va a la DLQ. El commit del offset ocurre fuera de esos reintentos: si Kafka no lo acepta, el consumidor se detiene sin enviar a la DLQ un evento que ya se aplicó, y al reiniciarse relee el mensaje, que el inbox reconoce como duplicado.
+Cada mensaje se ingesta en una transacción (inbox + proyección) con hasta cinco reintentos ante fallos transitorios; después, o ante un error de schema, va a la DLQ. Con el acknowledgement de la DLQ se registra un incidente en `dlq_incidents` y se emite un log `ERROR` que empieza por `ALERTA DLQ`; `/health/ready` queda en `degraded` hasta resolverlo. Si la misma posición vuelve a la DLQ, el incidente se reabre en vez de duplicarse. El commit del offset ocurre fuera de esos reintentos: si Kafka no lo acepta, el consumidor se detiene sin enviar a la DLQ un evento que ya se aplicó, y al reiniciarse relee el mensaje, que el inbox reconoce como duplicado.
 
 Para importar un snapshot JSON consistente con watermarks por partición (formato `{"items": [...], "watermarks": {"0": 41}}` o un arreglo, como el que genera `export-product-snapshot` de Inventory):
 
@@ -84,6 +84,14 @@ python manage.py import_projection_snapshot --domain product --file snapshot-pro
 ```
 
 El comando se ejecuta **con los consumidores de Purchases detenidos**. Valida todo el archivo con el mismo JSON Schema de los eventos, sin convertir tipos (si un elemento es inválido no importa nada), aplica todo en una transacción y solo reemplaza versiones menores, así que repetirlo no cambia nada. Con watermarks deja el grupo del consumidor (`purchases.auth-users.v1` o `purchases.inventory-products.v1`) en `watermark + 1` por partición para que, al arrancar, reproduzca solo los eventos posteriores; `--skip-offsets` lo deja como está. Si Kafka rechaza el cambio (por ejemplo, porque un consumidor sigue conectado), las proyecciones ya quedaron importadas y el comando termina con error: detén los consumidores y repítelo.
+
+Para revisar y cerrar incidentes de DLQ después de reprocesar el evento o reconciliar la proyección (resolver no reenvía nada a Kafka):
+
+```powershell
+python manage.py list_dlq_incidents
+python manage.py resolve_dlq_incidents --id 3 --note "Reprocesado"
+python manage.py resolve_dlq_incidents --all
+```
 
 Para generar un token JWT `HS256` de prueba en desarrollo local (`DJANGO_DEBUG=true`) y poblar automáticamente el usuario y 3 productos de muestra en las proyecciones locales (sin necesitar que `auth-service` o `inventory-service` estén encendidos):
 
@@ -95,7 +103,7 @@ python manage.py generate_dev_token --role PURCHASES_AGENT
 Endpoints disponibles:
 
 - `GET http://localhost:8000/health/live`
-- `GET http://localhost:8000/health/ready`
+- `GET http://localhost:8000/health/ready` (`503 unavailable` si PostgreSQL no responde; consulta limitada a 2 s y conexión a 5 s; `200 degraded` con `unresolvedDlqIncidents` si hay incidentes de DLQ abiertos)
 - `GET http://localhost:8000/api/purchases/openapi.json` en desarrollo
 - `GET http://localhost:8000/docs` en desarrollo
 - `GET http://localhost:8000/api/purchases/orders` (listado paginado de órdenes)

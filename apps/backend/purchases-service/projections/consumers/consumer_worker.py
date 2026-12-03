@@ -1,3 +1,4 @@
+import logging
 import random
 import time
 from collections.abc import Callable
@@ -10,11 +11,15 @@ from projections.consumers.config import (
     ConsumerGroupSpec,
 )
 from projections.consumers.dlq_publisher import (
+    DlqEnvelope,
     DlqPublisherProtocol,
     build_dlq_envelope,
 )
+from projections.services.dlq_incidents import record_dlq_incident
 from projections.services.projection_ingestor import IngestionResult, ingest_domain_event
 from projections.services.schema_validator import PermanentEventValidationError
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +60,7 @@ class ProjectionConsumerWorker:
         sleep_fn: Callable[[float], None] = time.sleep,
         jitter_fn: Callable[[], float] | None = None,
         ingestor_fn: Callable[..., IngestionResult] = ingest_domain_event,
+        incident_recorder: Callable[..., object] = record_dlq_incident,
     ) -> None:
         self.spec = spec
         self.controller = controller
@@ -63,6 +69,7 @@ class ProjectionConsumerWorker:
         self.sleep_fn = sleep_fn
         self.jitter_fn = jitter_fn or (lambda: random.uniform(0.0, MAX_JITTER_SECONDS))
         self.ingestor_fn = ingestor_fn
+        self.incident_recorder = incident_recorder
 
     def process_record(self, record: KafkaRecord) -> RecordProcessingReport:
         attempt = 0
@@ -138,6 +145,15 @@ class ProjectionConsumerWorker:
         )
         # Si la publicación en DLQ lanza DlqDeliveryError, el offset original NO se confirma.
         self.dlq_publisher.publish(self.spec.dlq_topic, envelope)
+        logger.error(
+            "ALERTA DLQ: evento enviado a %s (%s:%s@%s): %s",
+            self.spec.dlq_topic,
+            record.topic,
+            record.partition,
+            record.offset,
+            envelope.error_message,
+        )
+        self._record_incident(envelope)
         next_offset = record.offset + 1
         self.controller.commit_offset(record.topic, record.partition, next_offset)
         return RecordProcessingReport(
@@ -146,6 +162,19 @@ class ProjectionConsumerWorker:
             committed_offset=next_offset,
             ingestion_result=None,
         )
+
+    def _record_incident(self, envelope: DlqEnvelope) -> None:
+        """El mensaje ya está en la DLQ: si el registro falla no se relanza, porque eso
+        reprocesaría el evento y lo duplicaría en la DLQ. Solo queda en el log."""
+        try:
+            self.incident_recorder(dlq_topic=self.spec.dlq_topic, envelope=envelope)
+        except Exception:
+            logger.exception(
+                "ALERTA DLQ: no se pudo registrar el incidente de %s:%s@%s",
+                envelope.original_topic,
+                envelope.partition,
+                envelope.offset,
+            )
 
 
 class ConfluentPartitionController:

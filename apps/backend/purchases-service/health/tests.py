@@ -2,24 +2,80 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase, override_settings
+from django.core.management import CommandError, call_command
+from django.db import OperationalError
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 
 from health.management.commands.runserver import Command as RunserverCommand
+from projections.models import DlqIncident
 from purchases_service.settings import build_database_config, resolve_secret
 
 
-class FoundationTests(SimpleTestCase):
-    def test_health_endpoints(self):
-        live = self.client.get("/health/live")
+def _incident(offset: int) -> DlqIncident:
+    return DlqIncident.objects.create(
+        consumer_group="purchases.auth-users.v1",
+        original_topic="auth.users.events",
+        partition_number=0,
+        offset_value=offset,
+        dlq_topic="purchases.auth-users.dlq",
+        error_type="PermanentEventValidationError",
+        error_message="JSON inválido",
+        attempt_count=1,
+        failed_at=timezone.now(),
+    )
+
+
+class ReadinessAndDlqIncidentTests(TestCase):
+    def test_ready_when_database_responds_without_open_incidents(self):
         ready = self.client.get("/health/ready")
+        self.assertEqual(ready.status_code, 200)
+        self.assertEqual(ready.json(), {"status": "ready", "service": "purchases-service"})
+
+    def test_degraded_until_incidents_are_resolved(self):
+        first = _incident(7)
+        _incident(8)
+        degraded = self.client.get("/health/ready")
+        self.assertEqual(degraded.status_code, 200)
+        self.assertEqual(degraded.json()["status"], "degraded")
+        self.assertEqual(degraded.json()["unresolvedDlqIncidents"], 2)
+
+        listed = StringIO()
+        call_command("list_dlq_incidents", stdout=listed)
+        self.assertIn("sin resolver: 2", listed.getvalue())
+        self.assertIn(f"#{first.id} auth.users.events:0@7", listed.getvalue())
+
+        call_command("resolve_dlq_incidents", id=first.id, note="Reprocesado", stdout=StringIO())
+        first.refresh_from_db()
+        self.assertIsNotNone(first.resolved_at)
+        self.assertEqual(first.resolution_note, "Reprocesado")
+        self.assertEqual(self.client.get("/health/ready").json()["unresolvedDlqIncidents"], 1)
+
+        with self.assertRaisesMessage(CommandError, "No hay incidentes abiertos"):
+            call_command("resolve_dlq_incidents", id=first.id, stdout=StringIO())
+
+        call_command("resolve_dlq_incidents", all=True, stdout=StringIO())
+        self.assertEqual(self.client.get("/health/ready").json()["status"], "ready")
+
+    def test_unavailable_when_the_database_does_not_respond(self):
+        with patch(
+            "health.views.count_unresolved_dlq_incidents",
+            side_effect=OperationalError("connection refused"),
+        ):
+            response = self.client.get("/health/ready")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "unavailable", "service": "purchases-service"})
+
+
+class FoundationTests(SimpleTestCase):
+    def test_live_endpoint(self):
+        live = self.client.get("/health/live")
 
         self.assertEqual(live.status_code, 200)
         self.assertEqual(
             live.json(),
             {"status": "ok", "service": "purchases-service"},
         )
-        self.assertEqual(ready.status_code, 200)
-        self.assertEqual(ready.json()["status"], "ready")
 
     def test_development_documentation(self):
         schema_response = self.client.get("/api/purchases/openapi.json")

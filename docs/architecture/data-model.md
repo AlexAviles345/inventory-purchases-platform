@@ -104,7 +104,7 @@ Los eventos inválidos se aíslan en la DLQ y no se fuerzan dentro de esta tabla
 
 ### `dlq_incidents`
 
-Existe en Inventory. Registra cada mensaje enviado a la DLQ del consumidor después
+Existe en Inventory y Purchases. Registra cada mensaje enviado a la DLQ del consumidor después
 del acknowledgement; mientras alguno siga sin resolver, la readiness informa
 `degraded`.
 
