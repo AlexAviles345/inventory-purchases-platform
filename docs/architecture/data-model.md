@@ -102,6 +102,30 @@ proyección, antes de confirmar el offset Kafka.
 También lleva `UNIQUE (consumer_group, topic, partition_number, offset_value)`.
 Los eventos inválidos se aíslan en la DLQ y no se fuerzan dentro de esta tabla.
 
+### `dlq_incidents`
+
+Existe en Inventory. Registra cada mensaje enviado a la DLQ del consumidor después
+del acknowledgement; mientras alguno siga sin resolver, la readiness informa
+`degraded`.
+
+| Columna | Tipo lógico | Nulo | Regla o propósito |
+| --- | --- | --- | --- |
+| `id` | bigint | No | PK autoincremental |
+| `consumer_group` | varchar(128) | No | Grupo que aisló el mensaje |
+| `original_topic` | varchar(255) | No | Tópico de origen |
+| `partition_number` | integer | No | Partición Kafka |
+| `offset_value` | bigint | No | Offset Kafka |
+| `dlq_topic` | varchar(255) | No | DLQ donde quedó el mensaje |
+| `error_type` | varchar(200) | No | Clase del error |
+| `error_message` | varchar(500) | No | Error saneado |
+| `attempt_count` | integer | No | Intentos realizados, >= 1 |
+| `failed_at` | timestamp UTC | No | Envío a la DLQ |
+| `resolved_at` | timestamp UTC | Sí | Atención del operador; null = abierto |
+| `resolution_note` | varchar(500) | Sí | Nota opcional del operador |
+
+`UNIQUE (consumer_group, original_topic, partition_number, offset_value)`: si la
+misma posición vuelve a la DLQ, el incidente se reabre en lugar de duplicarse.
+
 ## Auth (PostgreSQL)
 
 Auth es propietario de usuarios, sistemas, asignaciones y credenciales. Sus tablas

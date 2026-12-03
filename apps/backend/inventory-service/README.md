@@ -51,6 +51,7 @@ archivo `V<n>__descripcion.sql` nuevo. Hibernate no genera ni valida el esquema
 | V2 | `stock_adjustments` (historial append-only de stock inicial y correcciones) |
 | V3 | `outbox_events` (eventos pendientes de publicar) |
 | V4 | `inbox_events`, `user_projections` (consumidor de usuarios de Auth) |
+| V5 | `dlq_incidents` (mensajes enviados a la DLQ pendientes de atender) |
 
 ## Endpoints
 
@@ -83,7 +84,12 @@ consulta desde `user_projections`; son `null` si el autor aún no está proyecta
 Swagger en desarrollo: <http://localhost:8081/docs> y
 `GET /api/inventory/openapi.json` (con su `/swagger-config`; son las únicas rutas de
 `/api/inventory` sin token). El filtro JWT decide sobre la ruta decodificada, sin
-parámetros `;...` ni `//`, para que esas variantes no lo esquiven. Salud: `/health/live`, `/health/ready`, `/actuator/health`.
+parámetros `;...` ni `//`, para que esas variantes no lo esquiven.
+
+Salud: `/health/live`, `/health/ready` y `/actuator/health`. La readiness consulta
+MySQL con un límite de 2 s: si no responde devuelve `503 {"status":"unavailable"}`;
+si hay incidentes de DLQ abiertos devuelve `200 {"status":"degraded",
+"unresolvedDlqIncidents": n}` para alertar sin sacar la instancia del balanceo.
 
 ## Eventos
 
@@ -114,7 +120,27 @@ El consumidor del grupo `inventory.auth-users.v1` corre dentro del propio servic
 - un fallo transitorio se reintenta bloqueando la partición (1, 2, 4, 8 y 16 s más
   jitter); agotados los reintentos, o ante un error de schema, el mensaje original va
   a `inventory.auth-users.dlq` con posición, error saneado, intentos y fecha;
-- si la DLQ no responde, el offset no se confirma y el mensaje se reprocesa.
+- si la DLQ no responde, el offset no se confirma y el mensaje se reprocesa;
+- con el acknowledgement de la DLQ se registra un incidente en `dlq_incidents` y se
+  emite un log `ERROR` que empieza por `ALERTA DLQ` (el disparador de alertas); la
+  readiness queda en `degraded` hasta resolverlo. Si la misma posición vuelve a la
+  DLQ, su incidente se reabre en vez de duplicarse.
+
+### Incidentes de DLQ
+
+Después de corregir la causa (y reprocesar el evento o reparar el agregado con un
+snapshot, ver abajo), el operador cierra el incidente. Los comandos arrancan el
+servicio sin web, sin consumidor ni publicador y terminan:
+
+```bash
+# Local (Windows: mvnw.cmd). En Docker: java -jar app.jar <comando>
+./mvnw -q spring-boot:run -Dspring-boot.run.arguments="list-dlq-incidents"
+./mvnw -q spring-boot:run -Dspring-boot.run.arguments="resolve-dlq-incidents --id=3 --note=Reprocesado"
+./mvnw -q spring-boot:run -Dspring-boot.run.arguments="resolve-dlq-incidents --all"
+```
+
+Resolver solo registra la atención (`resolved_at`, `resolution_note`); no reenvía
+nada a Kafka. Códigos de salida: 0 correcto, 1 nada que resolver, 2 uso incorrecto.
 
 La primera vez que el grupo se conecta lee desde el inicio del tópico (retención de
 7 días), así recibe los usuarios ya creados.
@@ -167,6 +193,7 @@ Cubren el contrato de respuestas y errores, validación JWT/RBAC, validaciones d
 entrada, control de versiones y concurrencia, auditoría de stock, paginación,
 estadísticas, el formato del evento contra `contracts/events`, el publicador con
 Kafka real y con Kafka caído, y el consumidor de usuarios: schema, duplicados,
-versiones desordenadas, reintentos, DLQ, DLQ caída y acceso según la proyección.
+versiones desordenadas, reintentos, DLQ, DLQ caída, incidentes de DLQ, readiness
+(degradada, MySQL caído o lento) y acceso según la proyección.
 Las de snapshots comprueban que snapshot + eventos posteriores al watermark
 reproducen exactamente el estado actual, tanto de productos como de usuarios.

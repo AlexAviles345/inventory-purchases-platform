@@ -80,6 +80,15 @@ class UserEventsConsumerKafkaTests extends IntegrationTest {
         assertThat(dead.get("attemptCount").intValue()).isEqualTo(1);
         assertThat(dead.get("offset").isIntegralNumber()).isTrue();
         assertThat(dead.get("failedAt").stringValue()).endsWith("Z");
+
+        // El envío a la DLQ deja un incidente abierto que degrada la readiness.
+        long offset = dead.get("offset").longValue();
+        await(() -> jdbc.sql("""
+                        SELECT COUNT(*) FROM dlq_incidents
+                        WHERE original_topic = :topic AND offset_value = :offset AND resolved_at IS NULL
+                          AND error_type = 'PermanentEventException' AND attempt_count = 1
+                        """)
+                .param("topic", TOPIC).param("offset", offset).query(Long.class).single() == 1);
     }
 
     @Test
