@@ -18,20 +18,20 @@ import { Link } from 'react-router-dom';
 import {
   getAdminUsersStats,
   listAdminUsers,
-} from '@modules/administration/users/services/users-admin.service';
-import { userQueryKeys } from '@modules/administration/users/hooks/user-query-keys';
+  userQueryKeys,
+} from '@modules/administration/users';
 import {
   getInventoryProductsStats,
   listProducts,
-} from '@modules/inventory/products/services/products.service';
-import { productQueryKeys } from '@modules/inventory/products/hooks/product-query-keys';
-import type { ProductStockStatItem } from '@modules/inventory/products/types/products.types';
+  productQueryKeys,
+  type ProductStockStatItem,
+} from '@modules/inventory/products';
 import {
   getPurchaseOrdersStats,
   listPurchaseOrders,
-} from '@modules/purchases/orders/services/purchase-orders.service';
-import { orderQueryKeys } from '@modules/purchases/orders/hooks/order-query-keys';
-import type { TopSupplierStat } from '@modules/purchases/orders/types/purchase-orders.types';
+  orderQueryKeys,
+  type TopSupplierStat,
+} from '@modules/purchases/orders';
 import { StatusBadge } from '@shared/components/data-display/StatusBadge';
 import { Badge } from '@shared/components/ui/badge';
 import { Button } from '@shared/components/ui/button';
