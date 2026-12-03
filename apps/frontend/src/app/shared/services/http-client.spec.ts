@@ -77,4 +77,70 @@ describe('http-client', () => {
       }),
     );
   });
+
+  it('normaliza un 401 originado en el Gateway y descarta la sesión del sistema', async () => {
+    useAuthSessionStore
+      .getState()
+      .setAccessToken(createAccessToken({ system: 'PURCHASES' }));
+
+    mockApiServer.use(
+      http.get(/\/api\/purchases\/orders$/, () =>
+        HttpResponse.json(
+          {
+            error: true,
+            statusCode: 401,
+            code: 'INVALID_TOKEN',
+            message: 'Token inválido o expirado',
+            source: 'gateway',
+            timestamp: '2026-12-02T18:00:00.000Z',
+          },
+          { status: 401, headers: { 'X-Request-Id': 'gateway-request' } },
+        ),
+      ),
+    );
+
+    await expect(
+      apiRequest({
+        method: 'GET',
+        url: '/api/purchases/orders',
+        requiredSystem: 'PURCHASES',
+      }),
+    ).rejects.toEqual(
+      expect.objectContaining<Partial<GatewayApiError>>({
+        statusCode: 401,
+        code: 'INVALID_TOKEN',
+        source: 'gateway',
+        requestId: 'gateway-request',
+      }),
+    );
+    expect(useAuthSessionStore.getState().sessions.PURCHASES).toBeUndefined();
+  });
+
+  it('normaliza el 429 del Gateway con su Retry-After', async () => {
+    mockApiServer.use(
+      http.post(/\/api\/auth\/login$/, () =>
+        HttpResponse.json(
+          {
+            error: true,
+            statusCode: 429,
+            code: 'RATE_LIMITED',
+            message: 'Demasiados intentos',
+            source: 'gateway',
+            timestamp: '2026-12-02T18:00:00.000Z',
+          },
+          { status: 429, headers: { 'Retry-After': '60' } },
+        ),
+      ),
+    );
+
+    await expect(
+      apiRequest({ method: 'POST', url: '/api/auth/login', anonymous: true }),
+    ).rejects.toEqual(
+      expect.objectContaining<Partial<GatewayApiError>>({
+        code: 'RATE_LIMITED',
+        source: 'gateway',
+        retryAfterSeconds: 60,
+      }),
+    );
+  });
 });

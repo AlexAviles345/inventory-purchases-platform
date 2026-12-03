@@ -48,6 +48,48 @@ describe('auth-session service', () => {
     expect(hasRenewableSession()).toBe(true);
   });
 
+  it('serializes refreshes across tabs and reads the CSRF cookie inside the lock', async () => {
+    setCsrfCookie('stale-proof');
+    const lockNames: string[] = [];
+    const locks = {
+      request: async (name: string, callback: () => Promise<unknown>) => {
+        lockNames.push(name);
+        // Mientras se esperaba el lock, otra pestaña renovó y rotó la cookie.
+        setCsrfCookie('rotated-proof');
+        return callback();
+      },
+    };
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: locks,
+    });
+
+    mockApiServer.use(
+      http.post(/\/api\/auth\/refresh$/, ({ request }) => {
+        expect(request.headers.get('x-csrf-token')).toBe('rotated-proof');
+        return HttpResponse.json({
+          error: false,
+          statusCode: 200,
+          message: 'Sesión renovada exitosamente',
+          data: {
+            accessToken: createAccessToken(),
+            tokenType: 'Bearer',
+            expiresIn: 900,
+          },
+        });
+      }),
+    );
+
+    try {
+      await expect(refreshSession()).resolves.toEqual(
+        expect.objectContaining({ tokenType: 'Bearer' }),
+      );
+      expect(lockNames).toEqual(['techdistribution-auth-refresh']);
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks');
+    }
+  });
+
   it('sends CSRF when closing the renewable session', async () => {
     setCsrfCookie('logout-proof');
     mockApiServer.use(

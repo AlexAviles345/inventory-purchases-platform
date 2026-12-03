@@ -2,6 +2,7 @@ import type { IssuedTokenEntry } from '@shared/types/auth-session.types';
 import { apiRequest } from './http-client';
 
 const CSRF_COOKIE = 'td_csrf';
+const REFRESH_LOCK = 'techdistribution-auth-refresh';
 
 export interface RenewableAccessToken extends IssuedTokenEntry {
   tokens?: IssuedTokenEntry[];
@@ -30,21 +31,39 @@ export function hasRenewableSession(): boolean {
   return Boolean(readCsrfToken());
 }
 
+/**
+ * Serializa la renovación entre pestañas del mismo origen. Cada refresh rota la
+ * cookie td_refresh; si dos pestañas enviaran a la vez la misma cookie, Auth lo
+ * trataría como reutilización y revocaría toda la familia de sesiones.
+ */
+function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks?.request) return task();
+  // request() resuelve con lo que resuelva la promesa del callback.
+  return locks.request(REFRESH_LOCK, task) as unknown as Promise<T>;
+}
+
 export function refreshSession(): Promise<RenewableAccessToken> {
-  const csrfToken = readCsrfToken();
-  if (!csrfToken) return Promise.reject(new Error('No hay sesión renovable'));
+  if (!readCsrfToken()) {
+    return Promise.reject(new Error('No hay sesión renovable'));
+  }
 
   if (!refreshInFlight) {
-    refreshInFlight = apiRequest<RenewableAccessToken>({
-      method: 'POST',
-      url: '/api/auth/refresh',
-      anonymous: true,
-      headers: { 'X-CSRF-Token': csrfToken },
-    })
-      .then((result) => result.data)
-      .finally(() => {
-        refreshInFlight = null;
+    refreshInFlight = withRefreshLock(async () => {
+      // Se lee dentro del lock: otra pestaña pudo rotar la cookie mientras se esperaba.
+      const csrfToken = readCsrfToken();
+      if (!csrfToken) throw new Error('No hay sesión renovable');
+
+      const result = await apiRequest<RenewableAccessToken>({
+        method: 'POST',
+        url: '/api/auth/refresh',
+        anonymous: true,
+        headers: { 'X-CSRF-Token': csrfToken },
       });
+      return result.data;
+    }).finally(() => {
+      refreshInFlight = null;
+    });
   }
 
   return refreshInFlight;
