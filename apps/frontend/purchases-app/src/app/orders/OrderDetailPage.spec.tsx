@@ -132,14 +132,21 @@ describe('detalle y ciclo de vida de la orden', () => {
     expect(screen.getByText('Cambió')).toBeVisible();
     expect(screen.getByText('Producto inactivo')).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Historial' }));
+    const historyButton = screen.getByRole('button', { name: 'Historial' });
+    await user.click(historyButton);
     expect(
       await screen.findByRole('heading', { name: 'Historial de la orden' }),
     ).toBeVisible();
     expect(await screen.findByText('Orden creada')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Cerrar historial' }));
+    expect(
+      screen.getByRole('button', { name: 'Cerrar historial' }),
+    ).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(historyButton).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'Enviar orden' }));
+    expect(screen.getByRole('button', { name: 'Volver' })).toHaveFocus();
     expect(
       screen.getByText(
         'La orden quedará confirmada y sus líneas ya no podrán modificarse.',

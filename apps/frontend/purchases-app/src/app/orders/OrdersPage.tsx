@@ -254,11 +254,16 @@ function OrdersTable({
     <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
+          <caption className="sr-only">Listado de órdenes de compra</caption>
           <thead className="bg-slate-950/60 text-xs text-slate-400 uppercase">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
                 {group.headers.map((header) => (
-                  <th key={header.id} className="px-4 py-3 font-medium">
+                  <th
+                    key={header.id}
+                    scope="col"
+                    className="px-4 py-3 font-medium"
+                  >
                     {header.isPlaceholder
                       ? null
                       : flexRender(

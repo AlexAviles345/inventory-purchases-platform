@@ -82,6 +82,11 @@ export function OrderLinesEditor({
                       initialProduct={initialProducts.get(productField.value)}
                       disabled={disabled}
                       invalid={Boolean(errors?.productId)}
+                      describedBy={
+                        errors?.productId
+                          ? `lines.${index}.productId-error`
+                          : undefined
+                      }
                       lineNumber={index + 1}
                       onChange={productField.onChange}
                       onSelected={() =>
@@ -93,7 +98,11 @@ export function OrderLinesEditor({
                   )}
                 />
                 {errors?.productId?.message && (
-                  <p className="text-xs text-red-300">
+                  <p
+                    id={`lines.${index}.productId-error`}
+                    role="alert"
+                    className="text-xs text-red-300"
+                  >
                     {errors.productId.message}
                   </p>
                 )}
@@ -107,13 +116,22 @@ export function OrderLinesEditor({
                   min={1}
                   step={1}
                   aria-invalid={Boolean(errors?.quantity)}
+                  aria-describedby={
+                    errors?.quantity
+                      ? `lines.${index}.quantity-error`
+                      : undefined
+                  }
                   className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5"
                   {...form.register(`lines.${index}.quantity`, {
                     valueAsNumber: true,
                   })}
                 />
                 {errors?.quantity?.message && (
-                  <span className="text-xs text-red-300">
+                  <span
+                    id={`lines.${index}.quantity-error`}
+                    role="alert"
+                    className="text-xs text-red-300"
+                  >
                     {errors.quantity.message}
                   </span>
                 )}
@@ -122,14 +140,24 @@ export function OrderLinesEditor({
               <label className="grid gap-2 text-sm font-medium">
                 Precio unitario
                 <input
+                  id={`lines.${index}.unitPrice`}
                   inputMode="decimal"
                   placeholder="0.00"
                   aria-invalid={Boolean(errors?.unitPrice)}
+                  aria-describedby={
+                    errors?.unitPrice
+                      ? `lines.${index}.unitPrice-error`
+                      : undefined
+                  }
                   className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 font-mono"
                   {...form.register(`lines.${index}.unitPrice`)}
                 />
                 {errors?.unitPrice?.message && (
-                  <span className="text-xs text-red-300">
+                  <span
+                    id={`lines.${index}.unitPrice-error`}
+                    role="alert"
+                    className="text-xs text-red-300"
+                  >
                     {errors.unitPrice.message}
                   </span>
                 )}
@@ -157,7 +185,7 @@ export function OrderLinesEditor({
       </div>
 
       {form.formState.errors.lines?.root?.message && (
-        <p className="mt-4 text-sm text-red-300">
+        <p role="alert" className="mt-4 text-sm text-red-300">
           {form.formState.errors.lines.root.message}
         </p>
       )}

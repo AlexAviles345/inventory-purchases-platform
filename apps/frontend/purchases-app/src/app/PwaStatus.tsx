@@ -1,13 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+type ConnectionStatus = 'offline' | 'restored' | null;
 
 export function PwaStatus() {
-  const [offline, setOffline] = useState(() => !navigator.onLine);
+  const [status, setStatus] = useState<ConnectionStatus>(() =>
+    navigator.onLine ? null : 'offline',
+  );
+  const wasOffline = useRef(!navigator.onLine);
 
   useEffect(() => {
-    const updateConnection = () => setOffline(!navigator.onLine);
+    let restoredTimer: number | undefined;
+    const updateConnection = () => {
+      window.clearTimeout(restoredTimer);
+      if (!navigator.onLine) {
+        wasOffline.current = true;
+        setStatus('offline');
+        return;
+      }
+      if (wasOffline.current) {
+        wasOffline.current = false;
+        setStatus('restored');
+        restoredTimer = window.setTimeout(() => setStatus(null), 4_000);
+      }
+    };
     window.addEventListener('online', updateConnection);
     window.addEventListener('offline', updateConnection);
     return () => {
+      window.clearTimeout(restoredTimer);
       window.removeEventListener('online', updateConnection);
       window.removeEventListener('offline', updateConnection);
     };
@@ -20,14 +39,22 @@ export function PwaStatus() {
       .catch(console.error);
   }, []);
 
-  if (!offline) return null;
+  if (!status) return null;
 
   return (
     <aside
-      className="fixed right-4 bottom-4 rounded-xl border border-amber-400/40 bg-slate-900 px-4 py-3 text-sm shadow-xl"
+      className={`fixed right-4 bottom-4 z-60 rounded-xl border bg-slate-900 px-4 py-3 text-sm shadow-xl ${
+        status === 'offline'
+          ? 'border-amber-400/40 text-amber-100'
+          : 'border-emerald-400/40 text-emerald-100'
+      }`}
       role="status"
+      aria-live="polite"
+      aria-atomic="true"
     >
-      Sin conexión. Reconéctate para consultar o enviar cambios.
+      {status === 'offline'
+        ? 'Sin conexión. Reconéctate para consultar o enviar cambios.'
+        : 'Conexión restablecida. Ya puedes continuar.'}
     </aside>
   );
 }

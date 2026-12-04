@@ -11,6 +11,12 @@ import {
   orderFormSchema,
   type OrderFormValues,
 } from '@/app/orders/order-form.schema';
+import {
+  isProjectionSyncing,
+  MAX_PROJECTION_RETRIES,
+  projectionRetryDelay,
+  shouldRetryProjection,
+} from '@/app/orders/projection-retry';
 import { orderQueryKeys, useOrderDetail } from '@/app/orders/queries';
 import { createOrder, updateOrder } from '@/app/orders/service';
 import type {
@@ -95,7 +101,7 @@ function OrderForm({
     if (order) form.reset(valuesFromOrder(order));
   }, [form, order]);
 
-  const mutation = useMutation({
+  const mutation = useMutation<PurchaseOrder, Error, OrderFormValues>({
     mutationFn: async (values: OrderFormValues) => {
       const input = normalizeValues(values);
       if (order) {
@@ -114,14 +120,8 @@ function OrderForm({
       }
       return createOrder(input, createAttempt.current.key);
     },
-    retry: (failureCount, error) =>
-      error instanceof ApiError &&
-      error.code === 'PROJECTION_NOT_READY' &&
-      failureCount < 2,
-    retryDelay: (_failureCount, error) =>
-      error instanceof ApiError
-        ? (error.retryAfterSeconds ?? 2) * 1_000
-        : 2_000,
+    retry: shouldRetryProjection,
+    retryDelay: projectionRetryDelay,
     onSuccess: async (savedOrder) => {
       createAttempt.current = undefined;
       await queryClient.invalidateQueries({ queryKey: orderQueryKeys.all });
@@ -151,9 +151,7 @@ function OrderForm({
 
   const apiError = mutation.error instanceof ApiError ? mutation.error : null;
   const syncing =
-    mutation.isPending &&
-    mutation.failureReason instanceof ApiError &&
-    mutation.failureReason.code === 'PROJECTION_NOT_READY';
+    mutation.isPending && isProjectionSyncing(mutation.failureReason);
 
   return (
     <form
@@ -182,6 +180,7 @@ function OrderForm({
         <button
           type="submit"
           disabled={mutation.isPending}
+          aria-describedby={syncing ? 'projection-sync-status' : undefined}
           className="flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-5 py-3 font-semibold text-slate-950 disabled:opacity-60"
         >
           {mutation.isPending ? (
@@ -226,6 +225,19 @@ function OrderForm({
         mutation.error && <ApiErrorPanel error={mutation.error} />
       )}
 
+      {syncing && (
+        <p
+          id="projection-sync-status"
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-cyan-400/30 bg-cyan-950/20 p-4 text-sm text-cyan-100"
+        >
+          Sincronizando catálogo. Reintento automático{' '}
+          {Math.min(mutation.failureCount, MAX_PROJECTION_RETRIES)} de{' '}
+          {MAX_PROJECTION_RETRIES}.
+        </p>
+      )}
+
       <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
         <h2 className="font-semibold">Datos generales</h2>
         <p className="mt-1 text-sm text-slate-400">
@@ -234,16 +246,26 @@ function OrderForm({
         <label className="mt-5 grid max-w-2xl gap-2 text-sm font-medium">
           Proveedor
           <input
+            id="supplierName"
             autoFocus
             maxLength={200}
             disabled={mutation.isPending}
             aria-invalid={Boolean(form.formState.errors.supplierName)}
+            aria-describedby={
+              form.formState.errors.supplierName
+                ? 'supplierName-error'
+                : undefined
+            }
             placeholder="Nombre comercial del proveedor"
             className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5"
             {...form.register('supplierName')}
           />
           {form.formState.errors.supplierName?.message && (
-            <span className="text-xs text-red-300">
+            <span
+              id="supplierName-error"
+              role="alert"
+              className="text-xs text-red-300"
+            >
               {form.formState.errors.supplierName.message}
             </span>
           )}

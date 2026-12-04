@@ -1,10 +1,11 @@
 import type { UseMutationResult } from '@tanstack/react-query';
 import { Ban, LoaderCircle, Send } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { ApiError } from '@/app/api/error';
 import type { PurchaseOrder } from '@/app/orders/types';
 import { ApiErrorPanel } from '@/app/shared/ApiErrorPanel';
+import { AccessibleDialog } from '@/app/shared/AccessibleDialog';
 import { formatMxn } from '@/app/shared/format';
 
 export interface TransitionVariables {
@@ -18,30 +19,33 @@ function DialogFrame({
   description,
   children,
   onClose,
+  closeDisabled,
 }: {
   title: string;
   description: string;
   children: React.ReactNode;
   onClose: () => void;
+  closeDisabled?: boolean;
 }) {
+  const titleId = useId();
+  const descriptionId = useId();
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/80 p-4">
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="transition-title"
-        className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"
-      >
-        <h2 id="transition-title" className="text-xl font-semibold">
-          {title}
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-slate-300">{description}</p>
-        <div className="mt-5">{children}</div>
-        <button type="button" onClick={onClose} className="sr-only">
-          Cerrar
-        </button>
-      </section>
-    </div>
+    <AccessibleDialog
+      open
+      labelledBy={titleId}
+      describedBy={descriptionId}
+      onClose={onClose}
+      closeDisabled={closeDisabled}
+      className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"
+    >
+      <h2 id={titleId} className="text-xl font-semibold">
+        {title}
+      </h2>
+      <p id={descriptionId} className="mt-2 text-sm leading-6 text-slate-300">
+        {description}
+      </p>
+      <div className="mt-5">{children}</div>
+    </AccessibleDialog>
   );
 }
 
@@ -116,6 +120,7 @@ export function SubmitOrderDialog({
       title="Enviar orden de compra"
       description="La orden quedará confirmada y sus líneas ya no podrán modificarse."
       onClose={onClose}
+      closeDisabled={mutation.isPending}
     >
       <div className="rounded-xl bg-slate-950 p-4">
         <p className="text-sm text-slate-400">Importe que se confirmará</p>
@@ -137,6 +142,7 @@ export function SubmitOrderDialog({
       <div className="mt-6 flex justify-end gap-3">
         <button
           type="button"
+          data-autofocus
           disabled={mutation.isPending}
           onClick={onClose}
           className="rounded-xl border border-slate-700 px-4 py-2"
@@ -214,6 +220,7 @@ export function CancelOrderDialog({
       title="Cancelar orden de compra"
       description="Esta acción no se puede deshacer. Los datos se conservarán para auditoría."
       onClose={onClose}
+      closeDisabled={mutation.isPending}
     >
       <div className="grid gap-2">
         <label className="text-sm font-medium" htmlFor="cancelReason">
@@ -250,6 +257,7 @@ export function CancelOrderDialog({
       <div className="mt-6 flex justify-end gap-3">
         <button
           type="button"
+          data-autofocus
           disabled={mutation.isPending}
           onClick={onClose}
           className="rounded-xl border border-slate-700 px-4 py-2"

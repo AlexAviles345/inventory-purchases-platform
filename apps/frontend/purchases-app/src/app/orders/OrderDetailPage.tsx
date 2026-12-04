@@ -46,13 +46,26 @@ function OrderLines({ order }: { order: PurchaseOrder }) {
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-4xl border-collapse text-left">
+          <caption className="sr-only">
+            Productos registrados en la orden y su referencia actual
+          </caption>
           <thead className="bg-slate-950/60 text-xs text-slate-400 uppercase">
             <tr>
-              <th className="px-4 py-3 font-medium">Producto registrado</th>
-              <th className="px-4 py-3 text-right font-medium">Cantidad</th>
-              <th className="px-4 py-3 text-right font-medium">Precio</th>
-              <th className="px-4 py-3 text-right font-medium">Importe</th>
-              <th className="px-4 py-3 font-medium">Catálogo actual</th>
+              <th scope="col" className="px-4 py-3 font-medium">
+                Producto registrado
+              </th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">
+                Cantidad
+              </th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">
+                Precio
+              </th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">
+                Importe
+              </th>
+              <th scope="col" className="px-4 py-3 font-medium">
+                Catálogo actual
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800">

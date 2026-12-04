@@ -207,4 +207,95 @@ describe('captura y edición de órdenes', () => {
       }),
     ).not.toBeInTheDocument();
   });
+
+  it('reintenta una proyección pendiente con la misma clave de idempotencia', async () => {
+    const keys: Array<string | null> = [];
+    mockApiServer.use(
+      http.get('/api/purchases/products', () =>
+        HttpResponse.json({
+          ...success([product]),
+          meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+        }),
+      ),
+      http.post('/api/purchases/orders', ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        if (keys.length === 1) {
+          return HttpResponse.json(
+            {
+              error: true,
+              statusCode: 409,
+              code: 'PROJECTION_NOT_READY',
+              message: 'El catálogo todavía se está sincronizando',
+              source: 'purchases',
+            },
+            { status: 409, headers: { 'Retry-After': '0' } },
+          );
+        }
+        return HttpResponse.json(success(order, 201), { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderForm('/ordenes/nueva', '/ordenes/nueva');
+
+    await user.type(screen.getByLabelText('Proveedor'), 'Proveedor inicial');
+    await user.click(screen.getByLabelText(/Buscar producto/));
+    await user.click(
+      await screen.findByRole('option', { name: /Laptop profesional/ }),
+    );
+    await user.type(screen.getByLabelText('Precio unitario'), '1200.50');
+    await user.click(screen.getByRole('button', { name: 'Crear borrador' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Órdenes guardadas' }),
+    ).toBeVisible();
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('marca la línea exacta cuando el producto quedó inactivo', async () => {
+    let requests = 0;
+    mockApiServer.use(
+      http.get('/api/purchases/products', () =>
+        HttpResponse.json({
+          ...success([product]),
+          meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+        }),
+      ),
+      http.post('/api/purchases/orders', () => {
+        requests += 1;
+        return HttpResponse.json(
+          {
+            error: true,
+            statusCode: 409,
+            code: 'PRODUCT_INACTIVE',
+            message: 'No se puede operar una orden con productos inactivos',
+            source: 'purchases',
+            details: [
+              {
+                field: 'lines[0].productId',
+                code: 'PRODUCT_INACTIVE',
+                message: 'El producto LAP-14-PRO se encuentra inactivo',
+              },
+            ],
+          },
+          { status: 409 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderForm('/ordenes/nueva', '/ordenes/nueva');
+
+    await user.type(screen.getByLabelText('Proveedor'), 'Proveedor inicial');
+    await user.click(screen.getByLabelText(/Buscar producto/));
+    await user.click(
+      await screen.findByRole('option', { name: /Laptop profesional/ }),
+    );
+    await user.type(screen.getByLabelText('Precio unitario'), '1200.50');
+    await user.click(screen.getByRole('button', { name: 'Crear borrador' }));
+
+    expect(
+      await screen.findByText('El producto LAP-14-PRO se encuentra inactivo'),
+    ).toBeVisible();
+    expect(requests).toBe(1);
+  });
 });

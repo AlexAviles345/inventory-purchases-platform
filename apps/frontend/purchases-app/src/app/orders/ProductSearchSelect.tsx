@@ -1,5 +1,5 @@
 import { LoaderCircle, PackageSearch, X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { useProducts } from '@/app/orders/queries';
 import type { ProductCatalogItem } from '@/app/orders/types';
@@ -14,6 +14,7 @@ export function ProductSearchSelect({
   initialProduct,
   disabled,
   invalid,
+  describedBy,
   lineNumber,
   onChange,
   onSelected,
@@ -22,11 +23,13 @@ export function ProductSearchSelect({
   initialProduct?: SelectedProduct;
   disabled?: boolean;
   invalid?: boolean;
+  describedBy?: string;
   lineNumber: number;
   onChange: (productId: string) => void;
   onSelected?: () => void;
 }) {
   const listboxId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<SelectedProduct | undefined>(
     initialProduct,
   );
@@ -53,6 +56,10 @@ export function ProductSearchSelect({
   if (value && displayedProduct) {
     return (
       <div
+        role="group"
+        aria-label={`Producto seleccionado de la línea ${lineNumber}`}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
         className={`rounded-xl border bg-slate-950 p-3 ${invalid ? 'border-red-400' : 'border-slate-700'}`}
       >
         <div className="flex items-start justify-between gap-3">
@@ -87,6 +94,7 @@ export function ProductSearchSelect({
       <div className="relative">
         <PackageSearch className="pointer-events-none absolute top-3 left-3 size-4 text-slate-500" />
         <input
+          ref={inputRef}
           type="search"
           value={search}
           disabled={disabled}
@@ -94,6 +102,8 @@ export function ProductSearchSelect({
           aria-controls={open ? listboxId : undefined}
           aria-expanded={open}
           aria-invalid={invalid}
+          aria-describedby={describedBy}
+          aria-haspopup="listbox"
           role="combobox"
           autoComplete="off"
           placeholder="Buscar por SKU o nombre"
@@ -101,6 +111,19 @@ export function ProductSearchSelect({
           onChange={(event) => {
             setSearch(event.target.value);
             setOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setOpen(false);
+            } else if (event.key === 'ArrowDown') {
+              const firstOption = document
+                .getElementById(listboxId)
+                ?.querySelector<HTMLElement>('[data-product-option]');
+              if (firstOption) {
+                event.preventDefault();
+                firstOption.focus();
+              }
+            }
           }}
           className={`w-full rounded-xl border bg-slate-950 py-2.5 pr-3 pl-9 text-sm ${invalid ? 'border-red-400' : 'border-slate-700'}`}
         />
@@ -125,12 +148,34 @@ export function ProductSearchSelect({
               key={product.productId}
               type="button"
               role="option"
+              data-product-option
               aria-selected={product.productId === value}
               onClick={() => {
                 setSelected(product);
                 onChange(product.productId);
                 setOpen(false);
                 onSelected?.();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setOpen(false);
+                  inputRef.current?.focus();
+                  return;
+                }
+                if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+                event.preventDefault();
+                const options = Array.from(
+                  document
+                    .getElementById(listboxId)
+                    ?.querySelectorAll<HTMLElement>('[data-product-option]') ??
+                    [],
+                );
+                const current = options.indexOf(event.currentTarget);
+                const delta = event.key === 'ArrowDown' ? 1 : -1;
+                options[
+                  (current + delta + options.length) % options.length
+                ]?.focus();
               }}
               className="block w-full rounded-lg px-3 py-2 text-left hover:bg-slate-800 focus:bg-slate-800"
             >
