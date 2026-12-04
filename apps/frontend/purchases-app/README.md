@@ -13,6 +13,11 @@ La Fase 3A incluye el layout operativo, el resumen de estadísticas y el listado
 de órdenes con paginación y filtros persistidos en la URL. El filtro por
 solicitante únicamente se muestra y se envía para sesiones `ADMIN`.
 
+La Fase 3B incorpora la creación y edición de borradores, el selector de la
+proyección `GET /api/purchases/products`, importes exactos con `decimal.js`,
+validación de líneas, claves de idempotencia estables durante los reintentos y
+control optimista mediante `expectedVersion`.
+
 ```powershell
 npm install
 npm run dev

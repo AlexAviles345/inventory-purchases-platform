@@ -15,6 +15,27 @@ export interface PurchaseOrderLine {
   lineTotal: string;
   createdAt: string;
   updatedAt: string;
+  currentCatalog?: CurrentCatalogReference;
+}
+
+export interface CurrentCatalogReference {
+  sku: string;
+  name: string;
+  unit: string;
+  active: boolean;
+  stockOnHand: number;
+  entityVersion: number;
+}
+
+export interface ProductCatalogItem {
+  productId: string;
+  sku: string;
+  name: string;
+  unit: string;
+  stockOnHand: number;
+  active: boolean;
+  entityVersion: number;
+  projectedAt: string;
 }
 
 export interface PurchaseOrder {
@@ -43,6 +64,26 @@ export interface OrdersFilters {
 export interface PaginatedOrders {
   orders: PurchaseOrder[];
   meta: PaginationMeta;
+}
+
+export interface PaginatedProducts {
+  products: ProductCatalogItem[];
+  meta: PaginationMeta;
+}
+
+export interface OrderLineInput {
+  productId: string;
+  quantity: number;
+  unitPrice: string;
+}
+
+export interface CreatePurchaseOrderInput {
+  supplierName: string;
+  lines: OrderLineInput[];
+}
+
+export interface UpdatePurchaseOrderInput extends CreatePurchaseOrderInput {
+  expectedVersion: number;
 }
 
 export interface TopSupplierStat {

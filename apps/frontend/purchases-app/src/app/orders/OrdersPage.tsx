@@ -4,9 +4,9 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { Filter, RotateCcw, ShoppingCart } from 'lucide-react';
+import { Filter, Pencil, RotateCcw, ShoppingCart } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import { useOrdersList } from '@/app/orders/queries';
 import {
@@ -217,6 +217,21 @@ function OrdersTable({
           </span>
         ),
       }),
+      columnHelper.display({
+        id: 'actions',
+        header: 'Acciones',
+        cell: ({ row }) =>
+          row.original.status === 'DRAFT' ? (
+            <Link
+              to={`/ordenes/${row.original.id}/editar`}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm"
+            >
+              <Pencil className="size-4" /> Editar
+            </Link>
+          ) : (
+            <span className="text-xs text-slate-500">Sin edición</span>
+          ),
+      }),
     ],
     [showRequester],
   );
@@ -266,6 +281,7 @@ function OrdersTable({
 }
 
 export function OrdersPage() {
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const role = useSessionStore(
     (state) => state.sessions.PURCHASES?.claims.role,
@@ -308,15 +324,25 @@ export function OrdersPage() {
             Consulta y filtra las órdenes disponibles para tu rol.
           </p>
         </div>
-        <button
-          type="button"
-          disabled
-          title="Disponible en la Fase 3B"
-          className="rounded-xl bg-slate-200 px-4 py-2.5 font-semibold text-slate-950 opacity-60"
+        <Link
+          to="/ordenes/nueva"
+          className="rounded-xl bg-slate-200 px-4 py-2.5 text-center font-semibold text-slate-950"
         >
-          Nueva orden · Fase 3B
-        </button>
+          Nueva orden
+        </Link>
       </header>
+
+      {typeof location.state === 'object' &&
+        location.state &&
+        'notice' in location.state &&
+        typeof location.state.notice === 'string' && (
+          <p
+            role="status"
+            className="rounded-2xl border border-emerald-400/30 bg-emerald-950/20 p-4 text-sm text-emerald-200"
+          >
+            {location.state.notice}
+          </p>
+        )}
 
       <OrdersFiltersPanel
         key={`${filters.status ?? 'ALL'}-${filters.requesterId ?? ''}-${filters.limit}`}

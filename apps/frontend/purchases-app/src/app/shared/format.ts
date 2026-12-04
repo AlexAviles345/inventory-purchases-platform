@@ -9,6 +9,23 @@ export function formatMxn(value: string): string {
   return `$${grouped}.${fraction} MXN`;
 }
 
+export function toMoneyString(value: Decimal.Value): string {
+  return new Decimal(value).toDecimalPlaces(2).toFixed(2);
+}
+
+export function multiplyMoney(
+  quantity: number,
+  unitPrice: Decimal.Value,
+): Decimal {
+  return new Decimal(unitPrice).times(quantity).toDecimalPlaces(2);
+}
+
+export function sumMoney(values: Decimal.Value[]): Decimal {
+  return values
+    .reduce<Decimal>((total, value) => total.plus(value), new Decimal(0))
+    .toDecimalPlaces(2);
+}
+
 export function formatUtcDateTime(value: string): string {
   if (!UTC_SUFFIX_PATTERN.test(value)) {
     throw new RangeError('La fecha debe declarar UTC');

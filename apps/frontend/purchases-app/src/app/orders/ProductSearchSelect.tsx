@@ -1,0 +1,158 @@
+import { LoaderCircle, PackageSearch, X } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+
+import { useProducts } from '@/app/orders/queries';
+import type { ProductCatalogItem } from '@/app/orders/types';
+
+export type SelectedProduct = Pick<
+  ProductCatalogItem,
+  'productId' | 'sku' | 'name' | 'unit' | 'stockOnHand' | 'active'
+>;
+
+export function ProductSearchSelect({
+  value,
+  initialProduct,
+  disabled,
+  invalid,
+  lineNumber,
+  onChange,
+  onSelected,
+}: {
+  value: string;
+  initialProduct?: SelectedProduct;
+  disabled?: boolean;
+  invalid?: boolean;
+  lineNumber: number;
+  onChange: (productId: string) => void;
+  onSelected?: () => void;
+}) {
+  const listboxId = useId();
+  const [selected, setSelected] = useState<SelectedProduct | undefined>(
+    initialProduct,
+  );
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const productsQuery = useProducts(debouncedSearch, open && !disabled);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(
+      () => setDebouncedSearch(search.trim()),
+      250,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [search]);
+
+  const displayedProduct =
+    selected?.productId === value
+      ? selected
+      : initialProduct?.productId === value
+        ? initialProduct
+        : undefined;
+
+  if (value && displayedProduct) {
+    return (
+      <div
+        className={`rounded-xl border bg-slate-950 p-3 ${invalid ? 'border-red-400' : 'border-slate-700'}`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate font-medium">{displayedProduct.name}</p>
+            <p className="mt-1 text-xs text-slate-400">
+              {displayedProduct.sku} · {displayedProduct.unit} · Existencia
+              reportada: {displayedProduct.stockOnHand}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={`Cambiar producto de la línea ${lineNumber}`}
+            onClick={() => {
+              setSelected(undefined);
+              onChange('');
+              setSearch('');
+              setOpen(true);
+            }}
+            className="rounded-lg border border-slate-700 p-1.5 text-slate-300 disabled:opacity-50"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <div className="relative">
+        <PackageSearch className="pointer-events-none absolute top-3 left-3 size-4 text-slate-500" />
+        <input
+          type="search"
+          value={search}
+          disabled={disabled}
+          aria-label={`Buscar producto de la línea ${lineNumber}`}
+          aria-controls={open ? listboxId : undefined}
+          aria-expanded={open}
+          aria-invalid={invalid}
+          role="combobox"
+          autoComplete="off"
+          placeholder="Buscar por SKU o nombre"
+          onFocus={() => setOpen(true)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setOpen(true);
+          }}
+          className={`w-full rounded-xl border bg-slate-950 py-2.5 pr-3 pl-9 text-sm ${invalid ? 'border-red-400' : 'border-slate-700'}`}
+        />
+        {productsQuery.isFetching && (
+          <LoaderCircle className="absolute top-3 right-3 size-4 animate-spin text-slate-400" />
+        )}
+      </div>
+
+      {open && (
+        <div
+          id={listboxId}
+          role="listbox"
+          className="absolute z-20 mt-2 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 p-1 shadow-2xl"
+        >
+          {productsQuery.error && (
+            <p role="alert" className="p-3 text-sm text-red-300">
+              No fue posible consultar el catálogo.
+            </p>
+          )}
+          {productsQuery.data?.products.map((product) => (
+            <button
+              key={product.productId}
+              type="button"
+              role="option"
+              aria-selected={product.productId === value}
+              onClick={() => {
+                setSelected(product);
+                onChange(product.productId);
+                setOpen(false);
+                onSelected?.();
+              }}
+              className="block w-full rounded-lg px-3 py-2 text-left hover:bg-slate-800 focus:bg-slate-800"
+            >
+              <span className="block truncate text-sm font-medium">
+                {product.name}
+              </span>
+              <span className="mt-1 block text-xs text-slate-400">
+                {product.sku} · {product.unit} · Existencia reportada:{' '}
+                {product.stockOnHand}
+              </span>
+            </button>
+          ))}
+          {productsQuery.data?.products.length === 0 && (
+            <p className="p-3 text-sm text-slate-400">
+              No se encontraron productos activos.
+            </p>
+          )}
+          {!productsQuery.data && productsQuery.isLoading && (
+            <p className="p-3 text-sm text-slate-400">Buscando productos…</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,6 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
-import { getOrdersStats, listOrders } from '@/app/orders/service';
+import {
+  getOrder,
+  getOrdersStats,
+  listOrders,
+  listProducts,
+} from '@/app/orders/service';
 import type { OrdersFilters } from '@/app/orders/types';
 
 export const orderQueryKeys = {
@@ -9,6 +14,14 @@ export const orderQueryKeys = {
   lists: () => [...orderQueryKeys.all, 'list'] as const,
   list: (filters: OrdersFilters) =>
     [...orderQueryKeys.lists(), filters] as const,
+  details: () => [...orderQueryKeys.all, 'detail'] as const,
+  detail: (orderId: string) => [...orderQueryKeys.details(), orderId] as const,
+};
+
+export const productQueryKeys = {
+  all: ['purchase-products'] as const,
+  search: (search: string) =>
+    [...productQueryKeys.all, 'search', search] as const,
 };
 
 export function useOrdersStats() {
@@ -22,6 +35,23 @@ export function useOrdersList(filters: OrdersFilters) {
   return useQuery({
     queryKey: orderQueryKeys.list(filters),
     queryFn: () => listOrders(filters),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useOrderDetail(orderId?: string) {
+  return useQuery({
+    queryKey: orderQueryKeys.detail(orderId ?? ''),
+    queryFn: () => getOrder(orderId ?? ''),
+    enabled: Boolean(orderId),
+  });
+}
+
+export function useProducts(search: string, enabled = true) {
+  return useQuery({
+    queryKey: productQueryKeys.search(search.trim()),
+    queryFn: () => listProducts(search),
+    enabled,
     placeholderData: keepPreviousData,
   });
 }
