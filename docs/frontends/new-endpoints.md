@@ -1,6 +1,7 @@
 # Endpoints nuevos para las apps de Inventario y Compras
 
-Estado: **propuesta para revisión**. Ninguno de estos endpoints existe todavía.
+Estado: **en implementación**. E1 ya está implementado y probado; E2 a E7
+continúan planificados.
 
 Este documento acompaña al [plan de tres frontends](README.md). Lista solo lo que
 las apps nuevas necesitan y el backend todavía no ofrece; todo lo demás ya existe
@@ -12,7 +13,7 @@ y está en los contratos de [Auth](../services/auth-service/auth-service.md),
 
 | Id | Prioridad | Servicio | Endpoint | Para qué | Cambios fuera del servicio |
 | --- | --- | --- | --- | --- | --- |
-| E1 | P1 | Purchases | `GET /api/purchases/products` | Buscar productos al armar una orden sin token de Inventario | Ninguno |
+| E1 — IMPLEMENTADO | P1 | Purchases | `GET /api/purchases/products` | Buscar productos al armar una orden sin token de Inventario | Ninguno |
 | E2 | P2 | Auth | `GET /api/auth/me` | Nombre visible y asignaciones del usuario en sesión | Ninguno |
 | E3 | P1 | Inventory | `GET /api/inventory/products/{id}/stock-adjustments` | Ver el historial de existencias que ya se guarda | Ninguno |
 | E4 | P2 | Inventory | Filtros `stockAtMost`, `sku` y `sort` en `GET /api/inventory/products` | Lista completa por reabastecer y búsqueda exacta por SKU | Ninguno |
@@ -45,6 +46,9 @@ E5 pueden pedir índices nuevos si los volúmenes crecen.
 ## Purchases
 
 ### E1. `GET /api/purchases/products`
+
+Estado: **implementado** en `purchases-service`, incluido en OpenAPI y cubierto
+por pruebas de autorización, consulta, paginación y validación.
 
 **Problema.** El formulario de órdenes usa el selector de productos de Inventario
 ([ProductSearchableSelect.tsx](../../apps/frontend/admin-console/src/app/modules/inventory/products/components/ProductSearchableSelect.tsx)),

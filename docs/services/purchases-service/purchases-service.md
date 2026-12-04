@@ -4,7 +4,7 @@ Las respuestas JSON de negocio siguen el [estándar común](../../standards/api-
 
 Purchases valida íntegramente el [access token común](../../standards/jwt-and-sessions.md) y exige `system: "PURCHASES"`. Nunca interpreta ni acepta refresh tokens.
 
-Estado: servicio Django REST Framework completo y ejecutable con configuración PostgreSQL, salud, OpenAPI, Docker, arquitectura modular (`core`, `orders`, `projections`, `health`), consumidores Kafka e inbox transaccional con DLQ e incidentes de DLQ que dejan la readiness en `degraded` hasta resolverlos (`/health/ready` responde `503` si PostgreSQL no contesta), endpoints de órdenes con snapshots históricos, concurrencia optimista e idempotencia, y suite de pruebas de aceptación conforme al [plan detallado de implementación por fases](./purchases-implementation-plan.md). En el MVP registra órdenes a proveedores; recepción, reservas y modificaciones automáticas de stock quedan fuera del alcance. Por ello no produce eventos de stock ni requiere sagas.
+Estado: servicio Django REST Framework completo y ejecutable con configuración PostgreSQL, salud, OpenAPI, Docker, arquitectura modular (`core`, `orders`, `projections`, `health`), consumidores Kafka e inbox transaccional con DLQ e incidentes de DLQ que dejan la readiness en `degraded` hasta resolverlos (`/health/ready` responde `503` si PostgreSQL no contesta), catálogo proyectado de productos, endpoints de órdenes con snapshots históricos, concurrencia optimista e idempotencia, y suite de pruebas de aceptación conforme al [plan detallado de implementación por fases](./purchases-implementation-plan.md). En el MVP registra órdenes a proveedores; recepción, reservas y modificaciones automáticas de stock quedan fuera del alcance. Por ello no produce eventos de stock ni requiere sagas.
 
 Configurar los routers DRF con `trailing_slash=False`: las rutas del contrato son exactas y el Gateway no sigue redirects para añadir barras.
 
@@ -30,6 +30,7 @@ Verificar JWT completo de PURCHASES y RBAC. Usuario conocido inactivo: 403. Toke
 
 | Endpoint | Comportamiento |
 | --- | --- |
+| `GET /api/purchases/products` | Catálogo local proyectado desde Inventory, paginado y ordenado por nombre/SKU/id; busca por `search`, filtra por `active` (por defecto `true`) y está disponible para `PURCHASES_AGENT` y `ADMIN` con token `PURCHASES` |
 | `GET /api/purchases/orders` | Listado paginado; agente solo sus órdenes |
 | `GET /api/purchases/orders/stats` | Estadísticas agregadas (`totalOrders`, `draftOrders`, `submittedOrders`, `cancelledOrders`, `submittedAmount`, `draftAmount`, `currency`, `topSuppliers`); agente acotado a sus propias órdenes y ADMIN global |
 | `POST /api/purchases/orders` | Crear DRAFT con Idempotency-Key; 201 |

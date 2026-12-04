@@ -224,7 +224,8 @@ dominio. Después hay dos opciones (decisión abierta 2):
 | Fase | Entrega | Criterio de salida |
 | --- | --- | --- |
 | 0 — COMPLETADA | Mover la SPA actual a `admin-console` y ajustar supervisor, CI, Compose y enlaces | La consola conserva comportamiento y pasa sus suites usando únicamente su `package.json` y lockfile |
-| 1 | Endpoints P1 ([E1](new-endpoints.md#e1-get-apipurchasesproducts) y [E3](new-endpoints.md#e3-get-apiinventoryproductsidstock-adjustments)) | Pruebas de servicio y contratos documentados |
+| 1A — COMPLETADA | Endpoint de catálogo para Compras ([E1](new-endpoints.md#e1-get-apipurchasesproducts)) | `GET /api/purchases/products` publicado en OpenAPI, documentado y cubierto por pruebas |
+| 1B | Historial de existencias de Inventory ([E3](new-endpoints.md#e3-get-apiinventoryproductsidstock-adjustments)) | Pruebas de servicio y contrato documentado |
 | 2 | Bases independientes de Inventario y Compras, mismo origen, Nginx, proxy de Vite, exclusión en el worker y `BroadcastChannel` | Cada proyecto instala y compila aislado; E2E con dos apps abiertas a la vez, sin revocación |
 | 3 | App de Compras | [Criterios de Compras](purchases-app/README.md#criterios-de-aceptación) |
 | 4 | App de Inventario | [Criterios de Inventario](inventory-app/README.md#criterios-de-aceptación) |

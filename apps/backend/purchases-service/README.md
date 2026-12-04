@@ -106,6 +106,7 @@ Endpoints disponibles:
 - `GET http://localhost:8000/health/ready` (`503 unavailable` si PostgreSQL no responde; consulta limitada a 2 s y conexión a 5 s; `200 degraded` con `unresolvedDlqIncidents` si hay incidentes de DLQ abiertos)
 - `GET http://localhost:8000/api/purchases/openapi.json` en desarrollo
 - `GET http://localhost:8000/docs` en desarrollo
+- `GET http://localhost:8000/api/purchases/products` (catálogo proyectado paginado para armar órdenes; filtros `search` y `active`)
 - `GET http://localhost:8000/api/purchases/orders` (listado paginado de órdenes)
 - `POST http://localhost:8000/api/purchases/orders` (crear orden `DRAFT` con `Idempotency-Key`)
 - `GET http://localhost:8000/api/purchases/orders/{id}` (detalle de orden y líneas)

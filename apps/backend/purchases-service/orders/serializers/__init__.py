@@ -35,6 +35,11 @@ from orders.serializers.order_write_serializers import (
     validate_transition_payload,
     validate_update_order_payload,
 )
+from orders.serializers.product_catalog_serializers import (
+    ProductCatalogItemDocSerializer,
+    ProductCatalogListEnvelopeDocSerializer,
+    serialize_product_projection,
+)
 
 __all__ = [
     "MAX_NUMERIC_18_2",
@@ -42,6 +47,8 @@ __all__ = [
     "CancelPurchaseOrderDocSerializer",
     "CreatePurchaseOrderDocSerializer",
     "OrderLineWriteDocSerializer",
+    "ProductCatalogItemDocSerializer",
+    "ProductCatalogListEnvelopeDocSerializer",
     "PurchaseOrderEnvelopeDocSerializer",
     "PurchaseOrderHistoryEnvelopeDocSerializer",
     "PurchaseOrderHistoryReadDocSerializer",
@@ -62,6 +69,7 @@ __all__ = [
     "parse_uuid_value",
     "serialize_order_history_entry",
     "serialize_order_line",
+    "serialize_product_projection",
     "serialize_purchase_order",
     "validate_create_order_payload",
     "validate_transition_payload",
