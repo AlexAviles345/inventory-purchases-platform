@@ -1,8 +1,8 @@
 # App de Inventario
 
-Estado: **propuesta para revisión**. Forma parte del
+Estado: **planificada, implementación pendiente**. Forma parte del
 [plan de tres frontends](../README.md); la sesión compartida, el mismo origen,
-los workspaces y la infraestructura se describen ahí.
+la independencia de proyectos y la infraestructura se describen ahí.
 
 ## Para quién
 
@@ -21,7 +21,25 @@ escritorio. Se instala como PWA propia ("TechDistribution Inventario").
 | Puerto de desarrollo | `5174`, accedido por el proxy de `5173` |
 | Sistema JWT | `INVENTORY` |
 | Login | `POST /api/auth/login` con `system: "INVENTORY"` |
-| Código reutilizado | `packages/core` y `packages/inventory` |
+| Dependencias | `package.json` y `package-lock.json` propios; sin imports desde los otros frontends |
+
+La aplicación implementa dentro de su propio proyecto el cliente HTTP, la sesión,
+los guards, la interfaz y el dominio de Inventario que necesita. Puede tomar el
+módulo actual de la consola como referencia durante la migración, pero no lo
+consume como workspace ni mediante rutas relativas.
+
+## Tecnologías
+
+- React 19, TypeScript 5 estricto y Vite 6.
+- React Router, TanStack Query, TanStack Table y Zustand.
+- Tailwind CSS v4 con componentes shadcn/ui/Radix UI.
+- React Hook Form y Zod para altas, ediciones y ajustes.
+- Workbox para su PWA independiente con alcance `/inventario/`.
+- Vitest, Testing Library, MSW y Playwright.
+- Docker multi-stage y Nginx sin privilegios.
+
+Las versiones exactas pertenecen a su `package.json` y lockfile; no se resuelven
+desde la consola ni desde un archivo npm en `apps/frontend`.
 
 ## Pantallas y endpoints
 

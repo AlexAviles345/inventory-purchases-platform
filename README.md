@@ -2,20 +2,24 @@
 
 Plataforma interna con Auth (NestJS/PostgreSQL), Inventory (Spring Boot/MySQL), Purchases (Django/PostgreSQL), Gateway NestJS, capa edge Nginx para desarrollo integrado, CI en GitHub Actions, futura entrega con Jenkins y sincronización de proyecciones por Kafka.
 
-**Estado actual:** Gateway, infraestructura local, contratos y planificación implementados. Purchases cuenta con su dominio, persistencia PostgreSQL, consumidores Kafka, endpoints de órdenes y pruebas completas. Auth implementa usuarios, sistemas, login/JWT, PostgreSQL, auditoría y publicación de outbox hacia Kafka. Inventory implementa productos, existencias auditadas, estadísticas, MySQL con Flyway, validación JWT y publicación de eventos de producto hacia Kafka mediante outbox; también consume los usuarios de Auth en su proyección local; incluye comandos de snapshot para reconstruir proyecciones después de la retención de Kafka. El Frontend completó sus seis fases con módulos de Compras, Inventario y Administración, pruebas Vitest/Playwright, Docker, Nginx Edge y CI; el recorrido real de Inventario ya cuenta con su backend. Consulta el [contrato del frontend](docs/services/frontend-web/frontend-web.md) y su [plan de implementación por fases](docs/services/frontend-web/frontend-implementation-plan.md). [Plan y criterios de aceptación](docs/planning.md), [arquitectura](docs/architecture/architecture.md), [modelo de datos](docs/architecture/data-model.md), [Nginx edge](docs/infrastructure/nginx-edge.md), [Jenkins y GitHub](docs/infrastructure/jenkins-github.md), [reglas comunes](docs/standards/guidelines.md), [respuestas HTTP](docs/standards/api-responses.md), [tokens y sesiones](docs/standards/jwt-and-sessions.md).
+**Estado actual:** Gateway, infraestructura local, contratos y planificación implementados. Purchases cuenta con su dominio, persistencia PostgreSQL, consumidores Kafka, endpoints de órdenes y pruebas completas. Auth implementa usuarios, sistemas, login/JWT, PostgreSQL, auditoría y publicación de outbox hacia Kafka. Inventory implementa productos, existencias auditadas, estadísticas, MySQL con Flyway, validación JWT y publicación de eventos de producto hacia Kafka mediante outbox; también consume los usuarios de Auth en su proyección local; incluye comandos de snapshot para reconstruir proyecciones después de la retención de Kafka. El frontend actual completó sus seis fases como una SPA unificada con módulos de Compras, Inventario y Administración, pruebas Vitest/Playwright, Docker, Nginx Edge y CI; el recorrido real de Inventario ya cuenta con su backend. La evolución aprobada está documentada como [tres proyectos frontend independientes](docs/frontends/README.md): consola administrativa, Inventario y Compras, cada uno con dependencias, lockfile, PWA, pruebas e imagen propias. Esa separación todavía no está implementada. Consulta también el [contrato del frontend actual](docs/services/frontend-web/frontend-web.md) y su [plan de implementación por fases](docs/services/frontend-web/frontend-implementation-plan.md). [Plan y criterios de aceptación](docs/planning.md), [arquitectura](docs/architecture/architecture.md), [modelo de datos](docs/architecture/data-model.md), [Nginx edge](docs/infrastructure/nginx-edge.md), [Jenkins y GitHub](docs/infrastructure/jenkins-github.md), [reglas comunes](docs/standards/guidelines.md), [respuestas HTTP](docs/standards/api-responses.md), [tokens y sesiones](docs/standards/jwt-and-sessions.md).
 
 ## Estructura del repositorio
 
 ```text
 apps/
   backend/       Gateway y microservicios desplegables
-  frontend/      Aplicaciones web o cliente desplegables
+  frontend/      SPA actual; en el plan objetivo agrupará tres proyectos independientes
 contracts/       Contratos neutrales compartidos entre tecnologías
 docs/            Arquitectura, estándares, planificación y documentación de servicios
 infrastructure/  Recursos de infraestructura y aprovisionamiento local
 ```
 
 Cada servicio o frontend nuevo vive dentro de `apps/` con su configuración, dependencias, pruebas y README propios. Los contratos compartidos no dependen de un lenguaje o framework concreto.
+
+Cuando se ejecute la separación planificada, `apps/frontend` no tendrá un
+`package.json` raíz: contendrá `admin-console`, `inventory-app` y
+`purchases-app`, cada uno con su propio `package.json` y `package-lock.json`.
 
 ## Entorno local
 

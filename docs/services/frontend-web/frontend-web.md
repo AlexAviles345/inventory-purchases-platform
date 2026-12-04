@@ -1,5 +1,11 @@
 # Frontend Web: contrato de implementación
 
+> **Alcance actual:** este documento describe la SPA unificada que hoy vive en
+> `apps/frontend`. La evolución aprobada la moverá a
+> `apps/frontend/admin-console` y añadirá dos
+> [proyectos frontend independientes](../../frontends/README.md). Hasta que esa
+> migración se implemente, este sigue siendo el contrato ejecutable vigente.
+
 Aplicación web empresarial unificada (SPA monolítica modular) en **React 19 + TypeScript 5 + Vite 6**, estilizada con **Tailwind CSS v4 + shadcn/ui (Radix UI)**, que consume exclusivamente el [API Gateway](../api-gateway/api-gateway.md) bajo `/api/**` y cumple el [estándar de respuestas HTTP](../../standards/api-responses.md), el [contrato de access tokens y sesiones](../../standards/jwt-and-sessions.md) y las [reglas comunes](../../standards/guidelines.md).
 
 Estado: **Fases 1 a 6 implementadas** en `apps/frontend`; incluye el scaffold, sistema de diseño, cliente HTTP, access token en memoria, sesión renovable, login/logout, guards RBAC, Compras, Inventario, Administración, pruebas automatizadas y empaquetado Docker/Nginx. En desarrollo se ejecuta sobre Node 24 con recarga en caliente y proxy local hacia `http://localhost:3000`; el perfil edge sirve la aplicación en `http://localhost:8088` y conserva `/api/**` detrás del Gateway.

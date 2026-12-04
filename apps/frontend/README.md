@@ -1,5 +1,11 @@
 # TechDistribution — Frontend Web
 
+> Este directorio contiene la SPA unificada actual. El
+> [plan de separación](../../docs/frontends/README.md) la moverá completa a
+> `apps/frontend/admin-console` y creará `inventory-app` y `purchases-app` como
+> proyectos independientes, cada uno con su propio `package.json`, lockfile,
+> pruebas, PWA e imagen Docker. Esa migración todavía no está implementada.
+
 Aplicación web empresarial unificada (SPA monolítica modular) sobre **React 19, TypeScript 5, Vite 6, Tailwind CSS v4 y `shadcn/ui`**, diseñada para operar los dominios de **Administración (`auth`)**, **Inventario (`inventory`)** y **Compras (`purchases`)** a través del API Gateway (`http://localhost:3000` en desarrollo y `/` detrás de Nginx en despliegue).
 
 **Estado:** Fases 1 a 6 completadas. La aplicación incluye Compras, Inventario, Administración, sesión renovable, pruebas Vitest/MSW y Playwright, imagen Docker multi-stage, Nginx Edge y validación en GitHub Actions. Auth implementa login, refresh/logout y usuarios, e Inventory sus rutas de productos y estadísticas, por lo que los tres módulos funcionan extremo a extremo.

@@ -1,17 +1,25 @@
-# Plan: tres frontends sobre la misma plataforma
+# Plan: tres proyectos frontend independientes
 
-Estado: **propuesta para revisión**. Nada de este plan está implementado.
+Estado: **arquitectura aprobada, implementación pendiente**. La independencia de
+los tres proyectos queda fijada; las decisiones enumeradas al final todavía deben
+cerrarse antes de sus fases correspondientes. Nada de este plan está implementado.
 
 Hoy `apps/frontend` es una sola SPA modular que reúne Panel, Administración,
-Inventario y Compras. Este plan conserva esa app como consola de administración
-y agrega dos apps por dominio para los usuarios operativos. El backend sigue
-siendo el mismo: el Gateway, los tokens por sistema, las proyecciones y los
-contratos de respuesta no cambian. Solo se agregan unos endpoints de lectura y
-uno de autoservicio, descritos en [endpoints nuevos](new-endpoints.md).
+Inventario y Compras. Este plan la mueve a `apps/frontend/admin-console` como un
+proyecto independiente y agrega otros dos proyectos igualmente independientes
+para los usuarios operativos. Cada frontend tendrá su propio `package.json`,
+`package-lock.json`, dependencias, configuración, pruebas, PWA, Dockerfile e
+imagen; `apps/frontend` será únicamente el directorio que los agrupa, no un
+workspace de npm.
+
+El backend sigue siendo el mismo: el Gateway, los tokens por sistema, las
+proyecciones y los contratos de respuesta no cambian. Solo se agregan unos
+endpoints de lectura y uno de autoservicio, descritos en
+[endpoints nuevos](new-endpoints.md).
 
 | App | Ruta pública | Usuarios | Sistema JWT | Plan |
 | --- | --- | --- | --- | --- |
-| Consola de administración (la actual) | `/` | `ADMIN` y, durante la transición, todos | Todos los asignados | Este documento |
+| Consola de administración (la actual, después de moverla a `admin-console`) | `/` | `ADMIN` y, durante la transición, todos | Todos los asignados | Este documento |
 | App de Inventario | `/inventario/` | `INVENTORY_MANAGER` y `ADMIN` con asignación `INVENTORY` | `INVENTORY` | [inventory-app](inventory-app/README.md) |
 | App de Compras | `/compras/` | `PURCHASES_AGENT` y `ADMIN` con asignación `PURCHASES` | `PURCHASES` | [purchases-app](purchases-app/README.md) |
 
@@ -24,6 +32,27 @@ solo su dominio y puede diseñarse para su dispositivo (tablet en almacén,
 escritorio en compras). La consola se queda porque Administración y el panel
 principal cruzan los tres dominios.
 
+## Base tecnológica de cada proyecto
+
+Los tres parten de la tecnología ya validada en la consola actual, pero cada uno
+la declara y actualiza en su propio `package.json` y lockfile:
+
+- React 19 y TypeScript 5 en modo estricto sobre Vite 6;
+- React Router para rutas y guards;
+- Tailwind CSS v4 y componentes shadcn/ui sobre Radix UI;
+- TanStack Query para estado remoto y TanStack Table donde haya tablas;
+- Zustand para access tokens en memoria y estado local de sesión;
+- React Hook Form y Zod para formularios;
+- Workbox para manifest, precache y recuperación offline de la interfaz;
+- Vitest, Testing Library y MSW para pruebas del proyecto, más Playwright para
+  sus recorridos de navegador;
+- Docker multi-stage y Nginx sin privilegios para su imagen desplegable.
+
+Compras añade `decimal.js` para dinero exacto. Cada proyecto puede evolucionar
+sus versiones sin desplegar los otros dos; la compatibilidad se mantiene mediante
+los contratos HTTP, JWT, cookies y coordinación entre pestañas, no mediante una
+dependencia npm compartida.
+
 ## Lo que ya lo permite
 
 - **Gateway por prefijo.** `/api/auth/*`, `/api/inventory/*` y `/api/purchases/*`
@@ -34,8 +63,9 @@ principal cruzan los tres dominios.
   y usuario activo, y rechazan un token `ADMIN` si el rol proyectado bajó.
 - **Errores uniformes.** El Gateway y los servicios responden con `code`; CORS
   expone `X-Request-Id` y `Retry-After`.
-- **Módulos aislados.** Los módulos de la consola solo se comunican por su
-  `index.ts`, así que se pueden mover a paquetes sin reescribirlos.
+- **Módulos aislados.** Los módulos actuales sirven como referencia funcional
+  para implementar las apps separadas, pero los proyectos nuevos no los importan
+  directamente ni dependen del árbol de fuentes de la consola.
 - **Supervisor.** [tools/project.mjs](../../tools/project.mjs) detecta cualquier
   carpeta dentro de `apps/frontend` con `package.json`.
 
@@ -55,10 +85,11 @@ Por eso las tres apps se sirven bajo un solo origen, también en desarrollo:
 
 - **Edge y producción.** Nginx enruta `/inventario/` y `/compras/` a sus
   contenedores, y `/` a la consola.
-- **Desarrollo.** El navegador abre solo `http://localhost:5173`. El Vite de la
-  consola hace proxy de `/inventario` hacia `5174` y de `/compras` hacia `5175`,
-  con WebSocket para HMR. Cada app nueva usa `base: '/inventario/'` o
-  `base: '/compras/'` y `server.hmr.clientPort: 5173`.
+- **Desarrollo.** El navegador abre solo `http://localhost:5173`. El proyecto
+  `admin-console` hace proxy de `/inventario` hacia `5174` y de `/compras` hacia
+  `5175`, con WebSocket para HMR. Cada proyecto conserva su propio Vite y usa
+  `base: '/inventario/'` o `base: '/compras/'` y
+  `server.hmr.clientPort: 5173`.
 
 Descartados:
 
@@ -77,18 +108,20 @@ Descartados:
 - **Sin acceso.** Si la sesión existe pero `tokens[]` no trae el sistema de la
   app, la app muestra "No tienes acceso a Inventario" (o Compras) con enlaces a
   las apps que sí tiene.
-- **Mismo lock en todas.** El nombre `techdistribution-auth-refresh` vive en el
-  paquete compartido. Cambiarlo en una sola app reabre el riesgo de revocación.
+- **Mismo lock en todas.** Las tres implementaciones usan por contrato el nombre
+  `techdistribution-auth-refresh`. Cambiarlo en una sola app reabre el riesgo de
+  revocación, por lo que una prueba de contrato verifica ese valor en cada
+  proyecto.
 - **Cerrar sesión cierra las tres.** Logout revoca la familia completa. Para que
-  las otras apps lo sepan de inmediato, el paquete compartido publica `logout`
-  en un `BroadcastChannel` (`techdistribution-session`) y cada app limpia su
-  estado al recibirlo. Hoy no existe; es trabajo nuevo.
+  las otras apps lo sepan de inmediato, cada proyecto publica `logout` en un
+  `BroadcastChannel` con el nombre contractual `techdistribution-session` y
+  limpia su estado al recibirlo. Hoy no existe; es trabajo nuevo.
 - **Selector de apps.** El encabezado enlaza a las apps según los sistemas de
   `tokens[]`, y a la consola si el rol es `ADMIN`.
 
 ### 3. Service worker por subruta
 
-- **Un worker por app.** Cada app publica su `sw.js` bajo su base, con alcance
+- **Un worker por proyecto.** Cada app publica su `sw.js` bajo su base, con alcance
   igual a la base, y su propio `manifest.webmanifest` (`id`, `scope`,
   `start_url`, nombre e íconos). Así se instalan por separado.
 - **Exclusión en la consola.** El worker de la consola
@@ -100,41 +133,69 @@ Descartados:
   dependen de `expectedVersion` o `Idempotency-Key` contra el estado actual del
   servidor.
 
-### 4. Código compartido en workspaces
+### 4. Tres proyectos independientes
 
-`apps/frontend` pasa a ser la raíz de npm workspaces. La consola se queda donde
-está para no mover su Dockerfile, su CI ni su historial:
+`apps/frontend` agrupa tres proyectos, pero no contiene un `package.json` raíz ni
+configura npm workspaces:
 
 ```text
-apps/frontend/                     consola y raíz de workspaces (un solo lockfile)
-apps/frontend/packages/core/       cliente HTTP, sesión, guards, UI base
-apps/frontend/packages/inventory/  módulo de Inventario (hoy src/app/modules/inventory)
-apps/frontend/packages/purchases/  módulo de Compras (hoy src/app/modules/purchases)
-apps/frontend/inventory-app/       app nueva
-apps/frontend/purchases-app/       app nueva
+apps/frontend/
+├── admin-console/
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── vite.config.ts
+│   ├── Dockerfile
+│   ├── public/
+│   └── src/
+├── inventory-app/
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── vite.config.ts
+│   ├── Dockerfile
+│   ├── public/
+│   └── src/
+└── purchases-app/
+    ├── package.json
+    ├── package-lock.json
+    ├── vite.config.ts
+    ├── Dockerfile
+    ├── public/
+    └── src/
 ```
 
-- **`packages/core`.** Recibe lo que hoy está en `src/app/shared`:
-  `http-client`, `gateway-api-error`, `auth-session.service`,
-  `auth-session.store`, `useIdempotencyKey`, las utilidades de dinero, los
-  componentes `ui/` y `data-display/`, y los guards de `src/app/router`
-  (`SessionBootstrap`, `ProtectedRouteGuard`, `SystemTokenGuard`).
-- **Módulos de dominio como paquetes.** La consola y la app correspondiente usan
-  el mismo código mientras dure la transición, sin copias. Cada paquete exporta
-  lo mismo que hoy expone su `index.ts`.
-- **Una sola copia de React.** Los workspaces instalan las dependencias en un
-  solo `node_modules`, así que React, Zustand y TanStack Query no se duplican
-  entre paquetes.
-- **Sin paso de build interno.** Los paquetes se consumen como fuente
-  TypeScript; cada app los compila con su propio Vite.
+- **Dependencias propias.** Cada proyecto ejecuta `npm ci` con su lockfile y
+  mantiene su propio `node_modules`. Puede actualizar React, Vite o una librería
+  de UI sin obligar a desplegar los otros dos, siempre que conserve los contratos
+  HTTP y de sesión.
+- **Configuración propia.** TypeScript, Vite, ESLint, Prettier, variables de
+  entorno, pruebas, manifest, service worker y Docker pertenecen al proyecto que
+  los ejecuta.
+- **Sin imports cruzados.** Ningún frontend importa archivos mediante rutas hacia
+  otro frontend. La consola actual es una referencia de comportamiento, no una
+  dependencia de compilación.
+- **Contratos, no código fuente compartido.** Los tres implementan el mismo
+  contrato de sesión, respuestas, errores y trazabilidad documentado en este
+  repositorio. Las constantes críticas de cookies, Web Lock y BroadcastChannel
+  se comprueban con pruebas de contrato en cada proyecto.
+- **Reutilización futura opcional.** Si se necesita una librería común, se publica
+  como paquete interno versionado en un registry. Cada frontend fija una versión
+  y decide cuándo actualizarla; no se consume como workspace ni desde una ruta
+  relativa del monorepo.
 
 Cambios que esto exige en las herramientas:
 
-- [tools/project.mjs](../../tools/project.mjs) debe ignorar `packages/` (no
-  tienen script `dev`), y [tools/setup.mjs](../../tools/setup.mjs) debe ejecutar
-  `npm ci` una sola vez en `apps/frontend`, no en cada app.
-- ESLint, Prettier y `.dockerignore` de la consola deben excluir las carpetas de
-  las otras apps.
+- Mover el proyecto actual completo de `apps/frontend` a
+  `apps/frontend/admin-console` mediante `git mv`, incluido su lockfile,
+  Dockerfile, configuración y pruebas.
+- [tools/project.mjs](../../tools/project.mjs) ya descubre proyectos con
+  `package.json` en los subdirectorios inmediatos. Después de la migración no
+  habrá `package.json` en `apps/frontend`, así que detectará solamente los tres
+  proyectos hijos.
+- [tools/setup.mjs](../../tools/setup.mjs) ejecuta `npm ci` por separado en cada
+  frontend. Ningún proyecto presupone que otro haya instalado dependencias.
+- Cada proyecto posee sus propias reglas de ESLint/Prettier y su
+  `.dockerignore`; no se excluyen entre sí porque sus contextos de build son
+  independientes.
 - El selector de productos de Compras deja de importar el de Inventario y usa el
   catálogo de Purchases ([E1](new-endpoints.md#e1-get-apipurchasesproducts)).
 
@@ -143,10 +204,10 @@ Cambios que esto exige en las herramientas:
 | Pieza | Cambio |
 | --- | --- |
 | [Nginx edge](../../infrastructure/nginx/default.conf.template) | Upstreams `FRONTEND_INVENTORY_UPSTREAM` y `FRONTEND_PURCHASES_UPSTREAM`; `location /inventario/` y `location /compras/` antes de `location /` |
-| Nginx de cada contenedor | Igual al de la consola ([nginx.frontend.conf](../../apps/frontend/nginx.frontend.conf)), con `try_files $uri $uri/ /inventario/index.html` (o `/compras/`) y `sw.js` sin caché |
+| Nginx de cada contenedor | Configuración propia en cada proyecto; `admin-console` conserva como base la [configuración actual](../../apps/frontend/nginx.frontend.conf), e Inventario/Compras usan su subruta y `sw.js` sin caché |
 | [docker-compose.edge.yml](../../docker-compose.edge.yml) | Servicios `frontend-inventory` y `frontend-purchases` en el perfil `frontend` |
 | Vite | Puertos fijos `5174` y `5175` con `strictPort`; proxy desde `5173` |
-| CI ([Jenkins](../infrastructure/jenkins-github.md)) | Formato, lint, tipos, Vitest, Playwright e imagen por app |
+| CI ([GitHub Actions y futuro Jenkins](../infrastructure/jenkins-github.md)) | Job, instalación, formato, lint, tipos, Vitest, Playwright e imagen independientes por proyecto |
 | `CORS_ORIGINS` del Gateway | Sin cambio: todo es mismo origen |
 
 ## Qué conserva la consola
@@ -163,9 +224,9 @@ dominio. Después hay dos opciones (decisión abierta 2):
 
 | Fase | Entrega | Criterio de salida |
 | --- | --- | --- |
-| 0 | Workspaces y paquetes `core`, `inventory` y `purchases`; la consola los consume | Las suites de la consola pasan sin cambios visibles |
+| 0 | Mover la SPA actual a `admin-console` y ajustar supervisor, CI, Compose y enlaces | La consola conserva comportamiento y pasa sus suites usando únicamente su `package.json` y lockfile |
 | 1 | Endpoints P1 ([E1](new-endpoints.md#e1-get-apipurchasesproducts) y [E3](new-endpoints.md#e3-get-apiinventoryproductsidstock-adjustments)) | Pruebas de servicio y contratos documentados |
-| 2 | Mismo origen: Nginx, proxy de Vite, exclusión en el worker de la consola, `BroadcastChannel` | E2E con dos apps abiertas a la vez, sin revocación |
+| 2 | Bases independientes de Inventario y Compras, mismo origen, Nginx, proxy de Vite, exclusión en el worker y `BroadcastChannel` | Cada proyecto instala y compila aislado; E2E con dos apps abiertas a la vez, sin revocación |
 | 3 | App de Compras | [Criterios de Compras](purchases-app/README.md#criterios-de-aceptación) |
 | 4 | App de Inventario | [Criterios de Inventario](inventory-app/README.md#criterios-de-aceptación) |
 | 5 | La consola enlaza a las apps; documentación final | `frontend-web.md` y este plan actualizados |
@@ -181,7 +242,8 @@ E1 también corrige eso en la consola desde la fase 1.
 | Revocación por refresh simultáneo entre apps | Playwright con dos páginas del mismo contexto (consola y una app) que renuevan a la vez; Auth recibe un refresh por rotación y la sesión sigue viva |
 | Worker de la consola interceptando otras apps | Con la consola instalada y sin red, navegar a `/inventario/` no muestra la página offline de la consola |
 | Logout que no se propaga | Cerrar sesión en una app deja a la otra en su login sin esperar al siguiente refresh |
-| React duplicado | `npm ls react` en `apps/frontend` muestra una sola versión |
+| Deriva del contrato de sesión entre proyectos | Pruebas en los tres proyectos verifican cookies, Web Lock, BroadcastChannel, refresh y logout; Playwright abre varias apps a la vez |
+| Una actualización rompe solo una app | Cada job ejecuta `npm ci` con el lockfile del proyecto y construye su propia imagen; el despliegue permite rollback individual |
 | Rol que cambia con la app abierta | Un 403 por rol cambiado lleva al login, igual que en la consola |
 
 ## Fuera de alcance
@@ -190,8 +252,9 @@ E1 también corrige eso en la consola desde la fase 1.
   [estándar de sesiones](../standards/jwt-and-sessions.md) pide un mecanismo de
   renovación propio para esos clientes, que sería trabajo nuevo en Auth y en el
   Gateway. Las PWA cubren la instalación en teléfono y escritorio.
-- **Microfrontends** (module federation o similares). Tres apps independientes
-  con paquetes compartidos resuelven lo mismo con menos piezas.
+- **Microfrontends** (Module Federation o similares). Son tres aplicaciones
+  completas con builds y despliegues propios, no fragmentos cargados en tiempo de
+  ejecución ni workspaces con código fuente compartido.
 - **Proveedores, recepción y movimientos automáticos de stock.** Siguen fuera
   del modelo MVP ([modelo de datos](../architecture/data-model.md#fuera-del-modelo-mvp)).
 

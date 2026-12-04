@@ -1,8 +1,8 @@
 # App de Compras
 
-Estado: **propuesta para revisión**. Forma parte del
+Estado: **planificada, implementación pendiente**. Forma parte del
 [plan de tres frontends](../README.md); la sesión compartida, el mismo origen,
-los workspaces y la infraestructura se describen ahí.
+la independencia de proyectos y la infraestructura se describen ahí.
 
 ## Para quién
 
@@ -22,7 +22,26 @@ trabajo de captura, y también funciona en tablet. Se instala como PWA propia
 | Puerto de desarrollo | `5175`, accedido por el proxy de `5173` |
 | Sistema JWT | `PURCHASES` |
 | Login | `POST /api/auth/login` con `system: "PURCHASES"` |
-| Código reutilizado | `packages/core` y `packages/purchases` |
+| Dependencias | `package.json` y `package-lock.json` propios; sin imports desde los otros frontends |
+
+La aplicación implementa dentro de su propio proyecto el cliente HTTP, la sesión,
+los guards, la interfaz y el dominio de Compras que necesita. Puede tomar el
+módulo actual de la consola como referencia durante la migración, pero no lo
+consume como workspace ni mediante rutas relativas.
+
+## Tecnologías
+
+- React 19, TypeScript 5 estricto y Vite 6.
+- React Router, TanStack Query, TanStack Table y Zustand.
+- Tailwind CSS v4 con componentes shadcn/ui/Radix UI.
+- React Hook Form y Zod para órdenes y líneas.
+- `decimal.js` para precios, líneas y totales exactos.
+- Workbox para su PWA independiente con alcance `/compras/`.
+- Vitest, Testing Library, MSW y Playwright.
+- Docker multi-stage y Nginx sin privilegios.
+
+Las versiones exactas pertenecen a su `package.json` y lockfile; no se resuelven
+desde la consola ni desde un archivo npm en `apps/frontend`.
 
 ## Pantallas y endpoints
 

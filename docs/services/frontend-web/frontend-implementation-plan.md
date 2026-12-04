@@ -1,5 +1,10 @@
 # Plan de Implementación por Fases — Frontend Web (SPA Modular)
 
+> Este documento conserva el historial de implementación de la SPA unificada
+> actual. La siguiente evolución se planifica por separado como
+> [tres proyectos frontend independientes](../../frontends/README.md), sin npm
+> workspaces, lockfile común ni imports de código fuente entre aplicaciones.
+
 Este documento detalla la arquitectura modular mejorada, las decisiones tecnológicas y el plan técnico secuencial por fases para implementar el frontend unificado de **TechDistribution** (`apps/frontend`) en **React 19 + TypeScript 5 + Vite 6 + Tailwind CSS v4 + shadcn/ui**, alineado con los contratos oficiales del repositorio:
 
 - [Contrato de Frontend Web](./frontend-web.md)
