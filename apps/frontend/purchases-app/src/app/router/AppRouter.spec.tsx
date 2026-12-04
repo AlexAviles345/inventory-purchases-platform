@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -9,13 +10,53 @@ import { useSessionStore } from '@/app/session/store';
 import { mockApiServer } from '@/test/server';
 import { createAccessToken } from '@/test/token-fixture';
 
+function renderRouter(initialEntry: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <AppRouter />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function mockDashboard() {
+  mockApiServer.use(
+    http.get('/api/purchases/orders/stats', () =>
+      HttpResponse.json({
+        error: false,
+        statusCode: 200,
+        message: 'Estadísticas obtenidas',
+        data: {
+          totalOrders: 0,
+          draftOrders: 0,
+          submittedOrders: 0,
+          cancelledOrders: 0,
+          submittedAmount: '0.00',
+          draftAmount: '0.00',
+          currency: 'MXN',
+          topSuppliers: [],
+        },
+      }),
+    ),
+    http.get('/api/purchases/orders', () =>
+      HttpResponse.json({
+        error: false,
+        statusCode: 200,
+        message: 'Órdenes obtenidas',
+        data: [],
+        meta: { page: 1, limit: 5, total: 0, totalPages: 0 },
+      }),
+    ),
+  );
+}
+
 describe('rutas de sesión', () => {
   it('envía al login cuando no existe una sesión', async () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <AppRouter />
-      </MemoryRouter>,
-    );
+    renderRouter('/');
 
     expect(
       await screen.findByRole('heading', { name: 'Inicia sesión' }),
@@ -28,11 +69,7 @@ describe('rutas de sesión', () => {
       .installBundle(
         createAccessToken({ system: 'INVENTORY', role: 'INVENTORY_MANAGER' }),
       );
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <AppRouter />
-      </MemoryRouter>,
-    );
+    renderRouter('/');
 
     expect(
       await screen.findByRole('heading', {
@@ -53,12 +90,9 @@ describe('rutas de sesión', () => {
         }),
       ),
     );
+    mockDashboard();
     const user = userEvent.setup();
-    render(
-      <MemoryRouter initialEntries={['/login']}>
-        <AppRouter />
-      </MemoryRouter>,
-    );
+    renderRouter('/login');
 
     await user.type(
       await screen.findByLabelText('Correo electrónico'),
@@ -68,7 +102,7 @@ describe('rutas de sesión', () => {
     await user.click(screen.getByRole('button', { name: 'Continuar' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Compras' }),
+      await screen.findByRole('heading', { name: 'Resumen' }),
     ).toBeVisible();
     expect(useSessionStore.getState().sessions.PURCHASES?.accessToken).toBe(
       token,

@@ -3,10 +3,11 @@
 Estado: **en implementación**. La base independiente, la PWA con alcance
 `/compras/`, el proxy de desarrollo, la imagen Nginx y el job de CI ya están
 implementados. También están completos el login `PURCHASES`, la restauración y
-renovación segura de la sesión, los guards y el logout coordinado; los módulos
-funcionales siguen por fases. Forma parte del [plan de tres frontends](../README.md);
-la sesión compartida, el mismo origen, la independencia de proyectos y la
-infraestructura se describen ahí.
+renovación segura de la sesión, los guards, el logout coordinado, el layout
+operativo, el resumen y el listado paginado de órdenes. La captura y el ciclo de
+vida de las órdenes siguen por fases. Forma parte del
+[plan de tres frontends](../README.md); la sesión compartida, el mismo origen, la
+independencia de proyectos y la infraestructura se describen ahí.
 
 ## Para quién
 
@@ -55,8 +56,8 @@ Las rutas de UI son relativas a `/compras/`.
 | --- | --- | --- | --- |
 | Inicio de sesión | `login` | `POST /api/auth/login`, `POST /api/auth/refresh` | Implementado |
 | Sin acceso | `sin-acceso` | Ninguno; usa los sistemas de `tokens[]` | Implementado |
-| Resumen | `/` | `GET /api/purchases/orders/stats` (el agente ve solo lo suyo) | Existe |
-| Órdenes | `ordenes` | `GET /api/purchases/orders` (`page`, `limit`, `status`, `requesterId` para `ADMIN`) | Existe |
+| Resumen | `/` | `GET /api/purchases/orders/stats` y últimas órdenes (el agente ve solo lo suyo) | Implementado |
+| Órdenes | `ordenes` | `GET /api/purchases/orders` (`page`, `limit`, `status`, `requesterId` para `ADMIN`) | Implementado |
 | Búsqueda de órdenes | Filtros en `ordenes` | `search`, `createdFrom`, `createdTo` | Filtros nuevos, [E5](../new-endpoints.md#e5-filtros-en-get-apipurchasesorders) (P2) |
 | Nueva orden | `ordenes/nueva` | `POST /api/purchases/orders` con `Idempotency-Key` | Existe |
 | Selector de productos | Dentro de cada línea | `GET /api/purchases/products` | Implementado, [E1](../new-endpoints.md#e1-get-apipurchasesproducts) (P1) |

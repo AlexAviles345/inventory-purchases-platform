@@ -1,0 +1,418 @@
+import {
+  createColumnHelper,
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+} from '@tanstack/react-table';
+import { Filter, RotateCcw, ShoppingCart } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+import { useOrdersList } from '@/app/orders/queries';
+import {
+  isOrderStatus,
+  type OrderStatus,
+  type OrdersFilters,
+  type PurchaseOrder,
+} from '@/app/orders/types';
+import { useSessionStore } from '@/app/session/store';
+import { ApiErrorPanel } from '@/app/shared/ApiErrorPanel';
+import { StatusBadge } from '@/app/shared/StatusBadge';
+import { formatMxn, formatUtcDateTime } from '@/app/shared/format';
+
+const REQUESTER_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PAGE_SIZES = [10, 20, 50] as const;
+const columnHelper = createColumnHelper<PurchaseOrder>();
+
+function positiveInteger(value: string | null, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function resolveFilters(
+  params: URLSearchParams,
+  isAdmin: boolean,
+): OrdersFilters {
+  const requestedLimit = positiveInteger(params.get('limit'), 20);
+  return {
+    page: positiveInteger(params.get('page'), 1),
+    limit: PAGE_SIZES.includes(requestedLimit as (typeof PAGE_SIZES)[number])
+      ? requestedLimit
+      : 20,
+    status: isOrderStatus(params.get('status'))
+      ? (params.get('status') as OrderStatus)
+      : undefined,
+    requesterId: isAdmin ? (params.get('requesterId') ?? undefined) : undefined,
+  };
+}
+
+function OrdersFiltersPanel({
+  filters,
+  isAdmin,
+  onApply,
+}: {
+  filters: OrdersFilters;
+  isAdmin: boolean;
+  onApply: (next: {
+    status?: OrderStatus;
+    requesterId?: string;
+    limit: number;
+  }) => void;
+}) {
+  const [requesterId, setRequesterId] = useState(filters.requesterId ?? '');
+  const [requesterError, setRequesterError] = useState<string>();
+
+  const apply = (event: FormEvent) => {
+    event.preventDefault();
+    const normalizedRequester = requesterId.trim();
+    if (
+      isAdmin &&
+      normalizedRequester &&
+      !REQUESTER_ID_PATTERN.test(normalizedRequester)
+    ) {
+      setRequesterError('Ingresa un UUID válido');
+      return;
+    }
+    setRequesterError(undefined);
+    onApply({
+      status: filters.status,
+      limit: filters.limit,
+      requesterId:
+        isAdmin && normalizedRequester ? normalizedRequester : undefined,
+    });
+  };
+
+  return (
+    <form
+      onSubmit={apply}
+      className="grid gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 lg:grid-cols-[0.7fr_1fr_auto] lg:items-end"
+    >
+      <label className="grid gap-2 text-sm font-medium" htmlFor="status">
+        Estado
+        <select
+          id="status"
+          value={filters.status ?? ''}
+          onChange={(event) => {
+            const status = isOrderStatus(event.target.value)
+              ? event.target.value
+              : undefined;
+            onApply({
+              status,
+              limit: filters.limit,
+              requesterId: filters.requesterId,
+            });
+          }}
+          className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5"
+        >
+          <option value="">Todos los estados</option>
+          <option value="DRAFT">Borrador</option>
+          <option value="SUBMITTED">Enviada</option>
+          <option value="CANCELLED">Cancelada</option>
+        </select>
+      </label>
+
+      {isAdmin ? (
+        <label className="grid gap-2 text-sm font-medium" htmlFor="requesterId">
+          UUID del solicitante
+          <input
+            id="requesterId"
+            value={requesterId}
+            onChange={(event) => setRequesterId(event.target.value)}
+            placeholder="Filtrar órdenes de un usuario"
+            aria-invalid={Boolean(requesterError)}
+            className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5"
+          />
+          {requesterError && (
+            <span className="text-xs text-red-300">{requesterError}</span>
+          )}
+        </label>
+      ) : (
+        <p className="text-sm text-slate-400">
+          Se muestran únicamente tus órdenes.
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {isAdmin && (
+          <button
+            type="submit"
+            className="flex items-center gap-2 rounded-xl border border-slate-700 px-3 py-2.5 text-sm font-medium"
+          >
+            <Filter className="size-4" /> Aplicar
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="Limpiar filtros"
+          onClick={() => {
+            setRequesterId('');
+            setRequesterError(undefined);
+            onApply({ limit: filters.limit });
+          }}
+          className="rounded-xl border border-slate-700 p-2.5"
+        >
+          <RotateCcw className="size-4" />
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function OrdersTable({
+  orders,
+  showRequester,
+}: {
+  orders: PurchaseOrder[];
+  showRequester: boolean;
+}) {
+  const columns = useMemo(
+    () => [
+      columnHelper.accessor('id', {
+        header: 'Orden',
+        cell: ({ getValue }) => (
+          <span className="font-mono text-xs">{getValue().slice(0, 8)}…</span>
+        ),
+      }),
+      columnHelper.accessor('supplierName', {
+        header: 'Proveedor',
+        cell: ({ getValue, row }) => (
+          <div>
+            <p className="max-w-64 truncate font-medium">{getValue()}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {row.original.lines.length} línea(s)
+            </p>
+          </div>
+        ),
+      }),
+      ...(showRequester
+        ? [
+            columnHelper.accessor('requesterId', {
+              header: 'Solicitante',
+              cell: ({ getValue }) => (
+                <span className="font-mono text-xs">
+                  {getValue().slice(0, 8)}…
+                </span>
+              ),
+            }),
+          ]
+        : []),
+      columnHelper.accessor('status', {
+        header: 'Estado',
+        cell: ({ getValue }) => <StatusBadge status={getValue()} />,
+      }),
+      columnHelper.accessor('totalAmount', {
+        header: 'Importe',
+        cell: ({ getValue }) => (
+          <span className="whitespace-nowrap font-mono text-sm">
+            {formatMxn(getValue())}
+          </span>
+        ),
+      }),
+      columnHelper.accessor('createdAt', {
+        header: 'Creada',
+        cell: ({ getValue }) => (
+          <span className="whitespace-nowrap text-sm text-slate-400">
+            {formatUtcDateTime(getValue())}
+          </span>
+        ),
+      }),
+    ],
+    [showRequester],
+  );
+  // TanStack Table expone funciones mutables por diseño.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const table = useReactTable({
+    data: orders,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  });
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          <thead className="bg-slate-950/60 text-xs text-slate-400 uppercase">
+            {table.getHeaderGroups().map((group) => (
+              <tr key={group.id}>
+                {group.headers.map((header) => (
+                  <th key={header.id} className="px-4 py-3 font-medium">
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(
+                          header.column.columnDef.header,
+                          header.getContext(),
+                        )}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody className="divide-y divide-slate-800">
+            {table.getRowModel().rows.map((row) => (
+              <tr key={row.id} className="hover:bg-slate-800/40">
+                {row.getVisibleCells().map((cell) => (
+                  <td key={cell.id} className="px-4 py-4">
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function OrdersPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const role = useSessionStore(
+    (state) => state.sessions.PURCHASES?.claims.role,
+  );
+  const isAdmin = role === 'ADMIN';
+  const filters = resolveFilters(searchParams, isAdmin);
+  const ordersQuery = useOrdersList(filters);
+
+  const updateFilters = (next: {
+    status?: OrderStatus;
+    requesterId?: string;
+    limit: number;
+  }) => {
+    const params = new URLSearchParams();
+    params.set('page', '1');
+    params.set('limit', String(next.limit));
+    if (next.status) params.set('status', next.status);
+    if (isAdmin && next.requesterId) {
+      params.set('requesterId', next.requesterId);
+    }
+    setSearchParams(params);
+  };
+
+  const setPage = (page: number) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('page', String(page));
+    params.set('limit', String(filters.limit));
+    setSearchParams(params);
+  };
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-semibold text-cyan-300">Compras</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+            Órdenes de compra
+          </h1>
+          <p className="mt-2 text-slate-400">
+            Consulta y filtra las órdenes disponibles para tu rol.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled
+          title="Disponible en la Fase 3B"
+          className="rounded-xl bg-slate-200 px-4 py-2.5 font-semibold text-slate-950 opacity-60"
+        >
+          Nueva orden · Fase 3B
+        </button>
+      </header>
+
+      <OrdersFiltersPanel
+        key={`${filters.status ?? 'ALL'}-${filters.requesterId ?? ''}-${filters.limit}`}
+        filters={filters}
+        isAdmin={isAdmin}
+        onApply={updateFilters}
+      />
+
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-slate-400">
+          {ordersQuery.data
+            ? `${ordersQuery.data.meta.total} resultado(s)`
+            : 'Consultando resultados'}
+        </p>
+        <label className="flex items-center gap-2 text-sm text-slate-400">
+          Por página
+          <select
+            aria-label="Resultados por página"
+            value={filters.limit}
+            onChange={(event) =>
+              updateFilters({
+                status: filters.status,
+                requesterId: filters.requesterId,
+                limit: Number(event.target.value),
+              })
+            }
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5"
+          >
+            {PAGE_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {ordersQuery.isLoading && (
+        <div
+          role="status"
+          className="h-72 animate-pulse rounded-2xl border border-slate-800 bg-slate-900"
+        >
+          <span className="sr-only">Cargando órdenes</span>
+        </div>
+      )}
+      {ordersQuery.error && (
+        <ApiErrorPanel
+          error={ordersQuery.error}
+          onRetry={() => void ordersQuery.refetch()}
+        />
+      )}
+      {ordersQuery.data && ordersQuery.data.orders.length === 0 && (
+        <section className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/60 py-16 text-center">
+          <ShoppingCart className="mx-auto size-10 text-slate-500" />
+          <h2 className="mt-4 font-semibold">No hay órdenes</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Ajusta los filtros o espera a que se registre la primera orden.
+          </p>
+        </section>
+      )}
+      {ordersQuery.data && ordersQuery.data.orders.length > 0 && (
+        <OrdersTable orders={ordersQuery.data.orders} showRequester={isAdmin} />
+      )}
+
+      {ordersQuery.data && (
+        <nav
+          aria-label="Paginación de órdenes"
+          className="flex flex-wrap items-center justify-between gap-4"
+        >
+          <p className="text-sm text-slate-400">
+            Página {ordersQuery.data.meta.page} de{' '}
+            {Math.max(ordersQuery.data.meta.totalPages, 1)}
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={filters.page <= 1}
+              onClick={() => setPage(filters.page - 1)}
+              className="rounded-xl border border-slate-700 px-4 py-2 text-sm disabled:opacity-40"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              disabled={
+                ordersQuery.data.meta.totalPages === 0 ||
+                filters.page >= ordersQuery.data.meta.totalPages
+              }
+              onClick={() => setPage(filters.page + 1)}
+              className="rounded-xl border border-slate-700 px-4 py-2 text-sm disabled:opacity-40"
+            >
+              Siguiente
+            </button>
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+}

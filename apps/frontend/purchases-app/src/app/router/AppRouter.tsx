@@ -2,11 +2,19 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { PwaStatus } from '@/app/PwaStatus';
+import { OperationalLayout } from '@/app/layout/OperationalLayout';
 import { PurchasesGuard } from '@/app/session/PurchasesGuard';
 import { SessionBootstrap } from '@/app/session/SessionBootstrap';
 
-const App = lazy(() =>
-  import('@/app/App').then((module) => ({ default: module.App })),
+const DashboardPage = lazy(() =>
+  import('@/app/dashboard/DashboardPage').then((module) => ({
+    default: module.DashboardPage,
+  })),
+);
+const OrdersPage = lazy(() =>
+  import('@/app/orders/OrdersPage').then((module) => ({
+    default: module.OrdersPage,
+  })),
 );
 const LoginPage = lazy(() =>
   import('@/app/auth/LoginPage').then((module) => ({
@@ -36,7 +44,10 @@ export function AppRouter() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/sin-acceso" element={<NoAccessPage />} />
             <Route element={<PurchasesGuard />}>
-              <Route index element={<App />} />
+              <Route element={<OperationalLayout />}>
+                <Route index element={<DashboardPage />} />
+                <Route path="/ordenes" element={<OrdersPage />} />
+              </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

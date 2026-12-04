@@ -9,6 +9,10 @@ la cookie `HttpOnly` de Auth, se serializa con el Web Lock
 `techdistribution-auth-refresh` y el logout se propaga mediante el canal
 `techdistribution-session`.
 
+La Fase 3A incluye el layout operativo, el resumen de estadísticas y el listado
+de órdenes con paginación y filtros persistidos en la URL. El filtro por
+solicitante únicamente se muestra y se envía para sesiones `ADMIN`.
+
 ```powershell
 npm install
 npm run dev
