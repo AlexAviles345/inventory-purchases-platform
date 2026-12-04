@@ -1,8 +1,8 @@
 services:
-  frontend:
+  frontend-admin:
     build:
-      context: ./apps/frontend
-    image: techdistribution/frontend-web:local
+      context: ./apps/frontend/admin-console
+    image: techdistribution/admin-console:local
     profiles: [frontend]
     expose:
       - "8080"
@@ -15,10 +15,10 @@ services:
     image: techdistribution/nginx-edge:local
     profiles: [edge]
     depends_on:
-      frontend:
+      frontend-admin:
         condition: service_healthy
     environment:
-      FRONTEND_UPSTREAM: frontend:8080
+      FRONTEND_UPSTREAM: frontend-admin:8080
       GATEWAY_UPSTREAM: host.docker.internal:3000
     extra_hosts:
       - "host.docker.internal:host-gateway"

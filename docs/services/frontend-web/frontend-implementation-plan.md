@@ -5,7 +5,7 @@
 > [tres proyectos frontend independientes](../../frontends/README.md), sin npm
 > workspaces, lockfile común ni imports de código fuente entre aplicaciones.
 
-Este documento detalla la arquitectura modular mejorada, las decisiones tecnológicas y el plan técnico secuencial por fases para implementar el frontend unificado de **TechDistribution** (`apps/frontend`) en **React 19 + TypeScript 5 + Vite 6 + Tailwind CSS v4 + shadcn/ui**, alineado con los contratos oficiales del repositorio:
+Este documento detalla la arquitectura modular mejorada, las decisiones tecnológicas y el plan técnico secuencial por fases que implementó el frontend unificado de **TechDistribution**, ahora ubicado en `apps/frontend/admin-console`, en **React 19 + TypeScript 5 + Vite 6 + Tailwind CSS v4 + shadcn/ui**, alineado con los contratos oficiales del repositorio:
 
 - [Contrato de Frontend Web](./frontend-web.md)
 - [Contrato del API Gateway](../api-gateway/api-gateway.md)
@@ -64,10 +64,10 @@ La estructura usa carpetas ordinarias de React/Vite (`src/app/auth`, `src/app/mo
 
 ---
 
-## 2. Árbol Completo de Arquitectura del Frontend (`apps/frontend`)
+## 2. Árbol Completo de Arquitectura de la Consola (`apps/frontend/admin-console`)
 
 ```text
-apps/frontend/
+apps/frontend/admin-console/
 ├── public/
 │   └── favicon.svg
 ├── src/
@@ -242,9 +242,9 @@ apps/frontend/
 
 ### Fase 1: Scaffold Vite + TypeScript, Tailwind CSS v4, `shadcn/ui` y Arquitectura Base (`shared`) — COMPLETADA
 
-**Estado:** completada el 17 de noviembre de 2026. La implementación está disponible en `apps/frontend` y fue validada mediante formato, lint, comprobación de tipos y build de producción.
+**Estado:** completada el 17 de noviembre de 2026. La implementación está disponible en `apps/frontend/admin-console` y fue validada mediante formato, lint, comprobación de tipos y build de producción.
 
-**Objetivo:** Inicializar `apps/frontend` como paquete compatible con el supervisor de la raíz (`npm run dev`), configurar los alias de importación (`@shared/*`, `@modules/*`, `@auth/*`), instalar Tailwind CSS v4 + primitivas base de `shadcn/ui` y construir los tipos y utilidades transversales.
+**Objetivo:** Inicializar la aplicación, hoy ubicada en `apps/frontend/admin-console`, como paquete compatible con el supervisor de la raíz (`npm run dev`), configurar los alias de importación (`@shared/*`, `@modules/*`, `@auth/*`), instalar Tailwind CSS v4 + primitivas base de `shadcn/ui` y construir los tipos y utilidades transversales.
 
 - **Entregables:**
   1. `package.json`, `tsconfig.json`, `vite.config.ts` (con proxy `/api` $\rightarrow$ `http://localhost:3000` en desarrollo y puerto local `5173`), `.env.example` y configuración de ESLint/Prettier.
@@ -391,7 +391,7 @@ Las operaciones de catálogo, alta y actualización pueden validarse extremo a e
   2. **Pruebas End-to-End con Playwright:**
      - Flujo automatizado: login por sistema, alta de producto, espera de sincronización de proyección en Compras, creación de orden `DRAFT`, edición `PUT`, envío `submit`, verificación de inmutabilidad de snapshot histórico tras editar producto y cancelación `cancel`.
   3. **Empaquetado Docker y CI:**
-     - `apps/frontend/Dockerfile` multi-stage y job `frontend` en `.github/workflows/ci.yml` (`npm ci`, `npm run format:check`, `npm run lint`, `npm run build`, `npm test`).
+     - `apps/frontend/admin-console/Dockerfile` multi-stage y job `admin-console` en `.github/workflows/ci.yml` (`npm ci`, `npm run format:check`, `npm run lint`, `npm run build`, `npm test`).
      - Integración con el perfil `frontend` y `edge` (Nginx) descrito en [`docs/infrastructure/nginx-edge.md`](../../infrastructure/nginx-edge.md).
 
 - **Evidencia de cierre:**
@@ -400,6 +400,6 @@ Las operaciones de catálogo, alta y actualización pueden validarse extremo a e
   - Build Vite de producción integrado en `npm run test:e2e` y refresco obligatorio del detalle de orden al reabrirlo para consultar el catálogo actual.
   - Imagen frontend multi-stage con runtime `nginx-unprivileged`, fallback SPA, caché inmutable de assets, headers de seguridad y health check.
   - Imagen Nginx Edge parametrizable, Compose local en `docker-compose.edge.yml` y comandos raíz `dev:edge`/`dev:edge:down`.
-  - Job `frontend` en GitHub Actions con formato, lint, tipos, Vitest, Playwright y construcción de las imágenes frontend/edge.
+  - Job `admin-console` en GitHub Actions con formato, lint, tipos, Vitest, Playwright y construcción de las imágenes de consola/edge.
 
 La configuración Compose fue validada localmente. La construcción Docker queda validada por CI; en la sesión de cierre local Docker Desktop no tenía el daemon iniciado.

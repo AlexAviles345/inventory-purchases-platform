@@ -1,7 +1,7 @@
 # Nginx como capa edge
 
 Estado: implementación base disponible en `infrastructure/nginx`,
-`apps/frontend/nginx.frontend.conf` y `docker-compose.edge.yml`. El perfil local
+`apps/frontend/admin-console/nginx.frontend.conf` y `docker-compose.edge.yml`. El perfil local
 publica HTTP en loopback; TLS, dominio público y confianza restringida del proxy
 siguen siendo requisitos previos al despliegue accesible. Nginx permanece delante
 del frontend y del API Gateway, sin sustituir al Gateway ni comunicarse directamente

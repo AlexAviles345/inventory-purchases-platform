@@ -1,14 +1,13 @@
 # Frontend Web: contrato de implementación
 
-> **Alcance actual:** este documento describe la SPA unificada que hoy vive en
-> `apps/frontend`. La evolución aprobada la moverá a
-> `apps/frontend/admin-console` y añadirá dos
-> [proyectos frontend independientes](../../frontends/README.md). Hasta que esa
-> migración se implemente, este sigue siendo el contrato ejecutable vigente.
+> **Alcance actual:** este documento describe la SPA original, ya movida a
+> `apps/frontend/admin-console` como consola independiente. La evolución aprobada
+> añadirá otros dos [proyectos frontend independientes](../../frontends/README.md).
+> Este sigue siendo el contrato ejecutable de la consola.
 
 Aplicación web empresarial unificada (SPA monolítica modular) en **React 19 + TypeScript 5 + Vite 6**, estilizada con **Tailwind CSS v4 + shadcn/ui (Radix UI)**, que consume exclusivamente el [API Gateway](../api-gateway/api-gateway.md) bajo `/api/**` y cumple el [estándar de respuestas HTTP](../../standards/api-responses.md), el [contrato de access tokens y sesiones](../../standards/jwt-and-sessions.md) y las [reglas comunes](../../standards/guidelines.md).
 
-Estado: **Fases 1 a 6 implementadas** en `apps/frontend`; incluye el scaffold, sistema de diseño, cliente HTTP, access token en memoria, sesión renovable, login/logout, guards RBAC, Compras, Inventario, Administración, pruebas automatizadas y empaquetado Docker/Nginx. En desarrollo se ejecuta sobre Node 24 con recarga en caliente y proxy local hacia `http://localhost:3000`; el perfil edge sirve la aplicación en `http://localhost:8088` y conserva `/api/**` detrás del Gateway.
+Estado: **Fases 1 a 6 implementadas** en `apps/frontend/admin-console`; incluye el scaffold, sistema de diseño, cliente HTTP, access token en memoria, sesión renovable, login/logout, guards RBAC, Compras, Inventario, Administración, pruebas automatizadas y empaquetado Docker/Nginx. En desarrollo se ejecuta sobre Node 24 con recarga en caliente y proxy local hacia `http://localhost:3000`; el perfil edge sirve la aplicación en `http://localhost:8088` y conserva `/api/**` detrás del Gateway.
 
 > **Disponibilidad de Inventario:** la interfaz de la Fase 4 consume `GET/POST /api/inventory/products`, `GET /api/inventory/products/stats` y `PUT /api/inventory/products/{id}` a través del Gateway. `inventory-service` implementa esas rutas, así que el recorrido funciona extremo a extremo; la tabla muestra además el nombre de quien editó cada producto (`updatedByName`).
 
@@ -16,7 +15,7 @@ Estado: **Fases 1 a 6 implementadas** en `apps/frontend`; incluye el scaffold, s
 
 ## Alcance y principios arquitectónicos
 
-- **Monolito modular (no microfrontends):** una sola aplicación desplegable dentro de `apps/frontend` que agrupa los módulos de **Autenticación y Administración (`auth`)**, **Inventario (`inventory`)** y **Compras (`purchases`)**, compartiendo sistema de diseño, cliente HTTP, manejo de errores y estado de sesión.
+- **Monolito modular (no microfrontends):** una sola aplicación desplegable dentro de `apps/frontend/admin-console` que agrupa los módulos de **Autenticación y Administración (`auth`)**, **Inventario (`inventory`)** y **Compras (`purchases`)**, compartiendo sistema de diseño, cliente HTTP, manejo de errores y estado de sesión.
 - **Sin llamadas directas a microservicios:** el navegador jamás invoca los puertos internos de Auth (`3001`), Inventory (`8081`) ni Purchases (`8000`); toda comunicación pasa por `/api/auth/*`, `/api/inventory/*` y `/api/purchases/*` a través del Gateway (`3000` en desarrollo o el mismo origen `/` detrás de Nginx).
 - **Rutas exactas sin barra final:** todas las peticiones hacia `/api/**` respetan las rutas exactas sin `trailing slash`, dado que el Gateway no sigue redirecciones internas.
 
@@ -59,7 +58,7 @@ El contrato de autenticación emite un `accessToken` JWT por cada sistema asigna
 
 ## Criterios de aceptación
 
-1. **Integración con supervisor y CI:** `apps/frontend/package.json` expone `dev`, `build`, `lint`, `format:check`, `test` y `test:e2e`; `npm run dev` en la raíz levanta el frontend junto con los backends.
+1. **Integración con supervisor y CI:** `apps/frontend/admin-console/package.json` expone `dev`, `build`, `lint`, `format:check`, `test` y `test:e2e`; `npm run dev` en la raíz levanta la consola junto con los backends.
 2. **Cumplimiento estricto de contratos:** cero llamadas directas fuera del Gateway, manejo verificado de la envoltura HTTP, paginación `meta`, `X-Request-Id`, `expectedVersion`, `Idempotency-Key` y `409 PROJECTION_NOT_READY`.
 3. **Aislamiento RBAC y propiedad:** ocultamiento y bloqueo de rutas según `role` y `system`; un `PURCHASES_AGENT` solo opera sus órdenes y un `INVENTORY_MANAGER` no accede a Compras ni Administración.
 4. **Precisión monetaria e inmutabilidad histórica:** cálculos exactos con `decimal.js` y preservación visual de snapshots históricos frente a cambios posteriores del catálogo.

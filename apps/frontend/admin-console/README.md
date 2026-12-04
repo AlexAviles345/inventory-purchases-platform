@@ -1,10 +1,9 @@
-# TechDistribution — Frontend Web
+# TechDistribution — Consola administrativa
 
-> Este directorio contiene la SPA unificada actual. El
-> [plan de separación](../../docs/frontends/README.md) la moverá completa a
-> `apps/frontend/admin-console` y creará `inventory-app` y `purchases-app` como
-> proyectos independientes, cada uno con su propio `package.json`, lockfile,
-> pruebas, PWA e imagen Docker. Esa migración todavía no está implementada.
+Este directorio contiene la SPA unificada original después de completar la Fase
+0 del [plan de tres frontends](../../../docs/frontends/README.md). Ya es un
+proyecto independiente con su propio `package.json`, lockfile, pruebas, PWA e
+imagen Docker. `inventory-app` y `purchases-app` todavía están pendientes.
 
 Aplicación web empresarial unificada (SPA monolítica modular) sobre **React 19, TypeScript 5, Vite 6, Tailwind CSS v4 y `shadcn/ui`**, diseñada para operar los dominios de **Administración (`auth`)**, **Inventario (`inventory`)** y **Compras (`purchases`)** a través del API Gateway (`http://localhost:3000` en desarrollo y `/` detrás de Nginx en despliegue).
 
@@ -44,7 +43,7 @@ Antes de la primera ejecución E2E instala Chromium con `npx playwright install 
 
 ## Docker y Nginx Edge
 
-`apps/frontend/Dockerfile` genera el bundle con Node 24 y lo sirve desde Nginx sin privilegios en el puerto interno `8080`. Desde la raíz, con el Gateway ya disponible en `localhost:3000`:
+`apps/frontend/admin-console/Dockerfile` genera el bundle con Node 24 y lo sirve desde Nginx sin privilegios en el puerto interno `8080`. Desde la raíz, con el Gateway ya disponible en `localhost:3000`:
 
 ```bash
 npm run dev:edge
@@ -63,7 +62,7 @@ El edge queda en <http://localhost:8088>, entrega el frontend en `/` y reenvía 
 
 ### Instalación y uso de la PWA
 
-Desde `apps/frontend`, ejecuta `npm run build` y después `npm run preview`. Abre la URL de localhost, entra una vez con conexión y espera a que se active el service worker. El registro se habilita en el build de producción. Para usar un teléfono, sirve la app bajo HTTPS. Instala la aplicación mediante el control o el menú nativo del navegador. En Safari para iPhone usa Compartir → Añadir a pantalla de inicio.
+Desde `apps/frontend/admin-console`, ejecuta `npm run build` y después `npm run preview`. Abre la URL de localhost, entra una vez con conexión y espera a que se active el service worker. El registro se habilita en el build de producción. Para usar un teléfono, sirve la app bajo HTTPS. Instala la aplicación mediante el control o el menú nativo del navegador. En Safari para iPhone usa Compartir → Añadir a pantalla de inicio.
 
 Workbox precarga en Cache Storage los JS y CSS del build, los iconos y la página pública de recuperación. Las navegaciones consultan la red primero. Si falla la conexión, «Reintentar» vuelve a solicitar la ruta original. Las solicitudes al Gateway, las mutaciones y las peticiones con Authorization pasan directamente a la red. Los datos de negocio requieren sesión vigente y conexión. La PWA no guarda tokens ni datos de negocio en IndexedDB ni solicita permisos de notificaciones o ubicación.
 
@@ -71,10 +70,10 @@ Las actualizaciones se descargan en segundo plano. Guarda el formulario, cierra 
 
 `npm run test:e2e` compila la aplicación y ejecuta Playwright sobre el build, incluida la prueba de desconexión. Antes del despliegue comprueba también la instalación standalone en dispositivos Android e iOS y que el proxy HTTPS entregue `/sw.js` y `/manifest.webmanifest` con sus tipos correctos.
 
-- **Contrato general del servicio:** [`docs/services/frontend-web/frontend-web.md`](../../docs/services/frontend-web/frontend-web.md)
-- **Plan de implementación por fases y arquitectura modular:** [`docs/services/frontend-web/frontend-implementation-plan.md`](../../docs/services/frontend-web/frontend-implementation-plan.md)
-- **Estándar de respuestas HTTP:** [`docs/standards/api-responses.md`](../../docs/standards/api-responses.md)
-- **Estándar de access tokens y sesiones:** [`docs/standards/jwt-and-sessions.md`](../../docs/standards/jwt-and-sessions.md)
+- **Contrato general del servicio:** [`docs/services/frontend-web/frontend-web.md`](../../../docs/services/frontend-web/frontend-web.md)
+- **Plan de implementación por fases y arquitectura modular:** [`docs/services/frontend-web/frontend-implementation-plan.md`](../../../docs/services/frontend-web/frontend-implementation-plan.md)
+- **Estándar de respuestas HTTP:** [`docs/standards/api-responses.md`](../../../docs/standards/api-responses.md)
+- **Estándar de access tokens y sesiones:** [`docs/standards/jwt-and-sessions.md`](../../../docs/standards/jwt-and-sessions.md)
 
 ## Resumen de fases de implementación
 

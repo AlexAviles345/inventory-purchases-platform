@@ -47,7 +47,7 @@ E5 pueden pedir índices nuevos si los volúmenes crecen.
 ### E1. `GET /api/purchases/products`
 
 **Problema.** El formulario de órdenes usa el selector de productos de Inventario
-([ProductSearchableSelect.tsx](../../apps/frontend/src/app/modules/inventory/products/components/ProductSearchableSelect.tsx)),
+([ProductSearchableSelect.tsx](../../apps/frontend/admin-console/src/app/modules/inventory/products/components/ProductSearchableSelect.tsx)),
 que consulta `GET /api/inventory/products` con el token `INVENTORY`. Un
 `PURCHASES_AGENT` no tiene ese token, así que el selector se reemplaza por un
 campo donde se escribe el UUID del producto. Purchases ya guarda el catálogo en

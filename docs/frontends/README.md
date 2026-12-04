@@ -1,13 +1,13 @@
 # Plan: tres proyectos frontend independientes
 
-Estado: **arquitectura aprobada, implementación pendiente**. La independencia de
-los tres proyectos queda fijada; las decisiones enumeradas al final todavía deben
-cerrarse antes de sus fases correspondientes. Nada de este plan está implementado.
+Estado: **arquitectura aprobada, en implementación**. La Fase 0 trasladó la
+consola a su proyecto independiente; las aplicaciones de Inventario y Compras y
+las decisiones enumeradas al final siguen pendientes.
 
-Hoy `apps/frontend` es una sola SPA modular que reúne Panel, Administración,
-Inventario y Compras. Este plan la mueve a `apps/frontend/admin-console` como un
-proyecto independiente y agrega otros dos proyectos igualmente independientes
-para los usuarios operativos. Cada frontend tendrá su propio `package.json`,
+La SPA modular existente ya vive en `apps/frontend/admin-console` como proyecto
+independiente y todavía reúne Panel, Administración, Inventario y Compras. Este
+plan agrega otros dos proyectos igualmente independientes para los usuarios
+operativos. Cada frontend tendrá su propio `package.json`,
 `package-lock.json`, dependencias, configuración, pruebas, PWA, Dockerfile e
 imagen; `apps/frontend` será únicamente el directorio que los agrupa, no un
 workspace de npm.
@@ -19,7 +19,7 @@ endpoints de lectura y uno de autoservicio, descritos en
 
 | App | Ruta pública | Usuarios | Sistema JWT | Plan |
 | --- | --- | --- | --- | --- |
-| Consola de administración (la actual, después de moverla a `admin-console`) | `/` | `ADMIN` y, durante la transición, todos | Todos los asignados | Este documento |
+| Consola de administración (`admin-console`) | `/` | `ADMIN` y, durante la transición, todos | Todos los asignados | Este documento |
 | App de Inventario | `/inventario/` | `INVENTORY_MANAGER` y `ADMIN` con asignación `INVENTORY` | `INVENTORY` | [inventory-app](inventory-app/README.md) |
 | App de Compras | `/compras/` | `PURCHASES_AGENT` y `ADMIN` con asignación `PURCHASES` | `PURCHASES` | [purchases-app](purchases-app/README.md) |
 
@@ -125,7 +125,7 @@ Descartados:
   igual a la base, y su propio `manifest.webmanifest` (`id`, `scope`,
   `start_url`, nombre e íconos). Así se instalan por separado.
 - **Exclusión en la consola.** El worker de la consola
-  ([worker.js](../../apps/frontend/scripts/worker.js)) controla todo `/`. Hay que
+  ([worker.js](../../apps/frontend/admin-console/scripts/worker.js)) controla todo `/`. Hay que
   agregar `inventario` y `compras` a la expresión que ya excluye `api`, `docs` y
   `health`. Si no, intercepta las navegaciones hacia las otras apps y, sin red,
   muestra la página offline de la consola.
@@ -184,9 +184,8 @@ apps/frontend/
 
 Cambios que esto exige en las herramientas:
 
-- Mover el proyecto actual completo de `apps/frontend` a
-  `apps/frontend/admin-console` mediante `git mv`, incluido su lockfile,
-  Dockerfile, configuración y pruebas.
+- La SPA actual ya fue movida completa a `apps/frontend/admin-console` mediante
+  `git mv`, incluido su lockfile, Dockerfile, configuración y pruebas.
 - [tools/project.mjs](../../tools/project.mjs) ya descubre proyectos con
   `package.json` en los subdirectorios inmediatos. Después de la migración no
   habrá `package.json` en `apps/frontend`, así que detectará solamente los tres
@@ -204,7 +203,7 @@ Cambios que esto exige en las herramientas:
 | Pieza | Cambio |
 | --- | --- |
 | [Nginx edge](../../infrastructure/nginx/default.conf.template) | Upstreams `FRONTEND_INVENTORY_UPSTREAM` y `FRONTEND_PURCHASES_UPSTREAM`; `location /inventario/` y `location /compras/` antes de `location /` |
-| Nginx de cada contenedor | Configuración propia en cada proyecto; `admin-console` conserva como base la [configuración actual](../../apps/frontend/nginx.frontend.conf), e Inventario/Compras usan su subruta y `sw.js` sin caché |
+| Nginx de cada contenedor | Configuración propia en cada proyecto; `admin-console` conserva la [configuración actual](../../apps/frontend/admin-console/nginx.frontend.conf), e Inventario/Compras usan su subruta y `sw.js` sin caché |
 | [docker-compose.edge.yml](../../docker-compose.edge.yml) | Servicios `frontend-inventory` y `frontend-purchases` en el perfil `frontend` |
 | Vite | Puertos fijos `5174` y `5175` con `strictPort`; proxy desde `5173` |
 | CI ([GitHub Actions y futuro Jenkins](../infrastructure/jenkins-github.md)) | Job, instalación, formato, lint, tipos, Vitest, Playwright e imagen independientes por proyecto |
@@ -224,7 +223,7 @@ dominio. Después hay dos opciones (decisión abierta 2):
 
 | Fase | Entrega | Criterio de salida |
 | --- | --- | --- |
-| 0 | Mover la SPA actual a `admin-console` y ajustar supervisor, CI, Compose y enlaces | La consola conserva comportamiento y pasa sus suites usando únicamente su `package.json` y lockfile |
+| 0 — COMPLETADA | Mover la SPA actual a `admin-console` y ajustar supervisor, CI, Compose y enlaces | La consola conserva comportamiento y pasa sus suites usando únicamente su `package.json` y lockfile |
 | 1 | Endpoints P1 ([E1](new-endpoints.md#e1-get-apipurchasesproducts) y [E3](new-endpoints.md#e3-get-apiinventoryproductsidstock-adjustments)) | Pruebas de servicio y contratos documentados |
 | 2 | Bases independientes de Inventario y Compras, mismo origen, Nginx, proxy de Vite, exclusión en el worker y `BroadcastChannel` | Cada proyecto instala y compila aislado; E2E con dos apps abiertas a la vez, sin revocación |
 | 3 | App de Compras | [Criterios de Compras](purchases-app/README.md#criterios-de-aceptación) |
