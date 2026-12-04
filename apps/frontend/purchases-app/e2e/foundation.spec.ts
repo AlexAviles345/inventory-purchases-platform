@@ -6,7 +6,9 @@ test('publica la base independiente de Compras y su manifest', async ({
 }) => {
   await page.goto('./');
 
-  await expect(page.getByRole('heading', { name: 'Compras' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Inicia sesión' }),
+  ).toBeVisible();
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
     'href',
     '/compras/manifest.webmanifest',

@@ -3,6 +3,11 @@ import { apiRequest } from './http-client';
 
 const CSRF_COOKIE = 'td_csrf';
 const REFRESH_LOCK = 'techdistribution-auth-refresh';
+export const SESSION_CHANNEL_NAME = 'techdistribution-session';
+
+interface SessionMessage {
+  type: 'logout';
+}
 
 export interface RenewableAccessToken extends IssuedTokenEntry {
   tokens?: IssuedTokenEntry[];
@@ -77,4 +82,22 @@ export async function logoutSession(): Promise<void> {
     anonymous: true,
     ...(csrfToken ? { headers: { 'X-CSRF-Token': csrfToken } } : {}),
   });
+  publishLogout();
+}
+
+function publishLogout(): void {
+  if (!('BroadcastChannel' in globalThis)) return;
+  const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+  channel.postMessage({ type: 'logout' } satisfies SessionMessage);
+  channel.close();
+}
+
+export function subscribeToSessionLogout(listener: () => void): () => void {
+  if (!('BroadcastChannel' in globalThis)) return () => undefined;
+  const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+  channel.onmessage = (event: MessageEvent<unknown>) => {
+    const message = event.data as Partial<SessionMessage> | null;
+    if (message?.type === 'logout') listener();
+  };
+  return () => channel.close();
 }

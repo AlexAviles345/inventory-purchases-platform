@@ -1,5 +1,5 @@
 import { HttpResponse, delay, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createAccessToken } from '@/test/token-fixture';
 import { mockApiServer } from '@/test/server';
@@ -8,10 +8,30 @@ import {
   logoutSession,
   readCsrfToken,
   refreshSession,
+  SESSION_CHANNEL_NAME,
+  subscribeToSessionLogout,
 } from './auth-session.service';
 
 function setCsrfCookie(value: string) {
   document.cookie = `td_csrf=${encodeURIComponent(value)}; Path=/`;
+}
+
+class FakeBroadcastChannel {
+  static instances: FakeBroadcastChannel[] = [];
+  readonly name: string;
+  readonly messages: unknown[] = [];
+  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+
+  constructor(name: string) {
+    this.name = name;
+    FakeBroadcastChannel.instances.push(this);
+  }
+
+  postMessage(message: unknown) {
+    this.messages.push(message);
+  }
+
+  close() {}
 }
 
 describe('auth-session service', () => {
@@ -91,6 +111,8 @@ describe('auth-session service', () => {
   });
 
   it('sends CSRF when closing the renewable session', async () => {
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
+    FakeBroadcastChannel.instances = [];
     setCsrfCookie('logout-proof');
     mockApiServer.use(
       http.post(/\/api\/auth\/logout$/, ({ request }) => {
@@ -104,6 +126,24 @@ describe('auth-session service', () => {
       }),
     );
 
-    await expect(logoutSession()).resolves.toBeUndefined();
+    const listener = vi.fn();
+    const unsubscribe = subscribeToSessionLogout(listener);
+    try {
+      await expect(logoutSession()).resolves.toBeUndefined();
+      expect(FakeBroadcastChannel.instances).toHaveLength(2);
+      expect(FakeBroadcastChannel.instances[0]?.name).toBe(
+        SESSION_CHANNEL_NAME,
+      );
+      expect(FakeBroadcastChannel.instances[1]?.messages).toEqual([
+        { type: 'logout' },
+      ]);
+      FakeBroadcastChannel.instances[0]?.onmessage?.(
+        new MessageEvent('message', { data: { type: 'logout' } }),
+      );
+      expect(listener).toHaveBeenCalledOnce();
+    } finally {
+      unsubscribe();
+      vi.unstubAllGlobals();
+    }
   });
 });

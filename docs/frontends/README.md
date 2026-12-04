@@ -115,7 +115,8 @@ Descartados:
 - **Cerrar sesión cierra las tres.** Logout revoca la familia completa. Para que
   las otras apps lo sepan de inmediato, cada proyecto publica `logout` en un
   `BroadcastChannel` con el nombre contractual `techdistribution-session` y
-  limpia su estado al recibirlo. Hoy no existe; es trabajo nuevo.
+  limpia su estado al recibirlo. Ya está implementado en `admin-console` y
+  `purchases-app`; `inventory-app` deberá conservar exactamente el contrato.
 - **Selector de apps.** El encabezado enlaza a las apps según los sistemas de
   `tokens[]`, y a la consola si el rol es `ADMIN`.
 
@@ -227,7 +228,7 @@ dominio. Después hay dos opciones (decisión abierta 2):
 | 1A — COMPLETADA | Endpoint de catálogo para Compras ([E1](new-endpoints.md#e1-get-apipurchasesproducts)) | `GET /api/purchases/products` publicado en OpenAPI, documentado y cubierto por pruebas |
 | 1B | Historial de existencias de Inventory ([E3](new-endpoints.md#e3-get-apiinventoryproductsidstock-adjustments)) | Pruebas de servicio y contrato documentado |
 | 2A — COMPLETADA PARA COMPRAS | Base independiente de Compras, mismo origen, Nginx, proxy de Vite y exclusión en el worker de la consola | `purchases-app` instala y compila aislada, se publica bajo `/compras/` y prueba manifest, scope y recuperación offline |
-| 2B | Sesión propia de Compras y coordinación entre aplicaciones con Web Lock y `BroadcastChannel` | E2E con dos apps abiertas a la vez, refresh único, logout propagado y sin revocación |
+| 2B — COMPLETADA PARA COMPRAS | Login, sesión en memoria, refresh con Web Lock, guards y coordinación de logout con `BroadcastChannel` | Pruebas de contrato en consola y Compras; E2E con dos ventanas, refresh serializado y logout propagado |
 | 2C | Base independiente equivalente para Inventario | `inventory-app` instala, compila y se publica aisladamente bajo `/inventario/` |
 | 3 | App de Compras | [Criterios de Compras](purchases-app/README.md#criterios-de-aceptación) |
 | 4 | App de Inventario | [Criterios de Inventario](inventory-app/README.md#criterios-de-aceptación) |

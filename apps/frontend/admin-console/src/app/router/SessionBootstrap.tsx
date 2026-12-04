@@ -5,6 +5,7 @@ import { Skeleton } from '@shared/components/ui/skeleton';
 import {
   hasRenewableSession,
   refreshSession,
+  subscribeToSessionLogout,
 } from '@shared/services/auth-session.service';
 import { useAuthSessionStore } from '@shared/stores/auth-session.store';
 
@@ -38,6 +39,9 @@ export function SessionBootstrap({ children }: PropsWithChildren) {
   const setRenewableSessionBundle = useAuthSessionStore(
     (state) => state.setRenewableSessionBundle,
   );
+  const clearSession = useAuthSessionStore((state) => state.clearSession);
+
+  useEffect(() => subscribeToSessionLogout(clearSession), [clearSession]);
 
   useEffect(() => {
     let mounted = true;
@@ -74,7 +78,7 @@ export function SessionBootstrap({ children }: PropsWithChildren) {
     return () => {
       mounted = false;
     };
-  }, [setRenewableSessionBundle]);
+  }, [clearSession, setRenewableSessionBundle]);
 
   return ready ? children : <SessionLoader />;
 }

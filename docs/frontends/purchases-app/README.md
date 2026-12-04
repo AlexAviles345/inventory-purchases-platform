@@ -2,9 +2,11 @@
 
 Estado: **en implementación**. La base independiente, la PWA con alcance
 `/compras/`, el proxy de desarrollo, la imagen Nginx y el job de CI ya están
-implementados; la sesión y los módulos funcionales siguen por fases. Forma parte del
-[plan de tres frontends](../README.md); la sesión compartida, el mismo origen,
-la independencia de proyectos y la infraestructura se describen ahí.
+implementados. También están completos el login `PURCHASES`, la restauración y
+renovación segura de la sesión, los guards y el logout coordinado; los módulos
+funcionales siguen por fases. Forma parte del [plan de tres frontends](../README.md);
+la sesión compartida, el mismo origen, la independencia de proyectos y la
+infraestructura se describen ahí.
 
 ## Para quién
 
@@ -51,8 +53,8 @@ Las rutas de UI son relativas a `/compras/`.
 
 | Pantalla | Ruta | Endpoints | Estado |
 | --- | --- | --- | --- |
-| Inicio de sesión | `login` | `POST /api/auth/login`, `POST /api/auth/refresh` | Existe |
-| Sin acceso | `sin-acceso` | Ninguno; usa los sistemas de `tokens[]` | Solo frontend |
+| Inicio de sesión | `login` | `POST /api/auth/login`, `POST /api/auth/refresh` | Implementado |
+| Sin acceso | `sin-acceso` | Ninguno; usa los sistemas de `tokens[]` | Implementado |
 | Resumen | `/` | `GET /api/purchases/orders/stats` (el agente ve solo lo suyo) | Existe |
 | Órdenes | `ordenes` | `GET /api/purchases/orders` (`page`, `limit`, `status`, `requesterId` para `ADMIN`) | Existe |
 | Búsqueda de órdenes | Filtros en `ordenes` | `search`, `createdFrom`, `createdTo` | Filtros nuevos, [E5](../new-endpoints.md#e5-filtros-en-get-apipurchasesorders) (P2) |

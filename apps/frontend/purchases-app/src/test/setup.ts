@@ -1,6 +1,18 @@
 import '@testing-library/jest-dom/vitest';
 
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterAll, afterEach, beforeAll } from 'vitest';
 
-afterEach(() => cleanup());
+import { useSessionStore } from '@/app/session/store';
+import { mockApiServer } from '@/test/server';
+
+beforeAll(() => mockApiServer.listen());
+
+afterEach(() => {
+  cleanup();
+  mockApiServer.resetHandlers();
+  useSessionStore.getState().clear();
+  document.cookie = 'td_csrf=; Max-Age=0; Path=/';
+});
+
+afterAll(() => mockApiServer.close());

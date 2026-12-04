@@ -4,6 +4,11 @@ Frontend independiente para agentes y administradores del sistema de Compras.
 Se publica bajo `/compras/`, usa el puerto `5175` en desarrollo y mantiene sus
 propias dependencias, pruebas, PWA e imagen Docker.
 
+La sesión usa access tokens exclusivamente en memoria. El refresh permanece en
+la cookie `HttpOnly` de Auth, se serializa con el Web Lock
+`techdistribution-auth-refresh` y el logout se propaga mediante el canal
+`techdistribution-session`.
+
 ```powershell
 npm install
 npm run dev
