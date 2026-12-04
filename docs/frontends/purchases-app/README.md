@@ -1,12 +1,13 @@
 # App de Compras
 
-Estado: **en implementación**. La base independiente, la PWA con alcance
+Estado: **MVP operativo completado**. La base independiente, la PWA con alcance
 `/compras/`, el proxy de desarrollo, la imagen Nginx y el job de CI ya están
 implementados. También están completos el login `PURCHASES`, la restauración y
 renovación segura de la sesión, los guards, el logout coordinado, el layout
 operativo, el resumen, el listado paginado, la captura/edición de borradores y
-el ciclo de vida completo con detalle, historial, envío y cancelación. La fase
-de resiliencia y cierre sigue pendiente. Forma parte del
+el ciclo de vida completo con detalle, historial, envío y cancelación. También
+están cerrados los reintentos de proyecciones, la accesibilidad operativa y el
+recorrido E2E integral. Forma parte del
 [plan de tres frontends](../README.md); la sesión compartida, el mismo origen, la
 independencia de proyectos y la infraestructura se describen ahí.
 
@@ -96,9 +97,11 @@ no puede armar órdenes de forma usable.
 - **Transiciones.** Solo `DRAFT` se edita; `DRAFT` pasa a `SUBMITTED`; `DRAFT` y
   `SUBMITTED` pasan a `CANCELLED`, que es terminal. La app oculta las acciones
   que no aplican al estado.
-- **Proyecciones atrasadas.** `409 PROJECTION_NOT_READY` se reintenta respetando
-  `Retry-After` con el aviso "Sincronizando catálogo"; `409 PRODUCT_INACTIVE`
-  marca la línea del producto desactivado.
+- **Proyecciones atrasadas.** `409 PROJECTION_NOT_READY` admite hasta tres
+  reintentos automáticos respetando `Retry-After`, conserva la misma clave de
+  idempotencia y muestra el aviso "Sincronizando catálogo"; agotado el límite,
+  muestra el error trazable. `409 PRODUCT_INACTIVE` no se reintenta y marca la
+  línea exacta del producto desactivado.
 - **Existencia reportada.** El catálogo de E1 trae `stockOnHand` de la
   proyección. La app lo muestra como "existencia reportada" y no limita
   cantidades con él: comprar sirve justamente para reponer.
@@ -114,8 +117,9 @@ no puede armar órdenes de forma usable.
   sin usar el ratón.
 - **Borrador seguro.** Una orden se guarda como `DRAFT` antes de enviarla; enviar
   pide confirmación con el total.
-- **Red inestable.** La idempotencia permite reintentar sin miedo; la app indica
-  "Reintentando" en lugar de mostrar un error si el reintento sigue en curso.
+- **Red inestable.** La idempotencia permite reintentar sin duplicar; la app
+  anuncia la sincronización del catálogo, el estado offline y el momento en que
+  se restablece la conexión.
 - **Sin escrituras offline.** Sin red, la app muestra su página offline y no
   encola órdenes.
 
@@ -136,6 +140,30 @@ no puede armar órdenes de forma usable.
    consola.
 8. Tiene formato, lint, tipos, Vitest y Playwright en CI, y su imagen Docker sin
    root, igual que la consola.
+
+## Cierre de la fase 3D
+
+La implementación final del MVP agrega estas garantías:
+
+- los reintentos de proyección están centralizados, acotados y cubiertos con
+  pruebas para `Retry-After`, `PROJECTION_NOT_READY` y `PRODUCT_INACTIVE`;
+- los diálogos de historial, transiciones, navegación móvil y cierre de sesión
+  atrapan el foco, cierran con `Escape` cuando la operación lo permite y
+  devuelven el foco al control que los abrió;
+- existe un enlace para saltar al contenido, foco visible, soporte para
+  `prefers-reduced-motion`, tablas con nombre accesible y errores de formulario
+  asociados a sus campos;
+- el selector de productos se recorre con teclado y permite cerrar su lista con
+  `Escape`;
+- la PWA anuncia tanto la pérdida como la recuperación de conectividad, sin
+  intentar encolar escrituras offline;
+- Playwright recorre como `PURCHASES_AGENT` el login, la creación con una
+  proyección temporalmente atrasada, el listado, el detalle, el historial, el
+  envío, el cambio offline/online y el cierre de sesión.
+
+La CI ejecuta por separado formato, ESLint, TypeScript, Vitest, Playwright,
+build de producción e imagen Docker desde el `package.json` y lockfile propios
+de esta aplicación.
 
 ## Fuera de alcance
 

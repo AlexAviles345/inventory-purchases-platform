@@ -24,6 +24,12 @@ se limitan por estado, solicitan confirmación y conservan la misma clave de
 idempotencia al reintentar; un conflicto de versión permite recargar el estado
 vigente antes de volver a operar.
 
+La Fase 3D cierra el MVP con reintentos de proyecciones que respetan
+`Retry-After`, errores por línea, estados offline y de reconexión, navegación
+por teclado, diálogos con gestión de foco, soporte para movimiento reducido y
+un recorrido E2E integral del agente. La aplicación no encola escrituras sin
+conexión.
+
 ```powershell
 npm install
 npm run dev
