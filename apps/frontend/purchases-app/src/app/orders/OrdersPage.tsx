@@ -4,7 +4,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { Filter, Pencil, RotateCcw, ShoppingCart } from 'lucide-react';
+import { Eye, Filter, Pencil, RotateCcw, ShoppingCart } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
@@ -220,17 +220,24 @@ function OrdersTable({
       columnHelper.display({
         id: 'actions',
         header: 'Acciones',
-        cell: ({ row }) =>
-          row.original.status === 'DRAFT' ? (
+        cell: ({ row }) => (
+          <div className="flex flex-wrap gap-2">
             <Link
-              to={`/ordenes/${row.original.id}/editar`}
+              to={`/ordenes/${row.original.id}`}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm"
             >
-              <Pencil className="size-4" /> Editar
+              <Eye className="size-4" /> Ver
             </Link>
-          ) : (
-            <span className="text-xs text-slate-500">Sin edición</span>
-          ),
+            {row.original.status === 'DRAFT' && (
+              <Link
+                to={`/ordenes/${row.original.id}/editar`}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm"
+              >
+                <Pencil className="size-4" /> Editar
+              </Link>
+            )}
+          </div>
+        ),
       }),
     ],
     [showRequester],

@@ -21,6 +21,11 @@ const OrderFormPage = lazy(() =>
     default: module.OrderFormPage,
   })),
 );
+const OrderDetailPage = lazy(() =>
+  import('@/app/orders/OrderDetailPage').then((module) => ({
+    default: module.OrderDetailPage,
+  })),
+);
 const LoginPage = lazy(() =>
   import('@/app/auth/LoginPage').then((module) => ({
     default: module.LoginPage,
@@ -53,6 +58,7 @@ export function AppRouter() {
                 <Route index element={<DashboardPage />} />
                 <Route path="/ordenes" element={<OrdersPage />} />
                 <Route path="/ordenes/nueva" element={<OrderFormPage />} />
+                <Route path="/ordenes/:orderId" element={<OrderDetailPage />} />
                 <Route
                   path="/ordenes/:orderId/editar"
                   element={<OrderFormPage />}

@@ -232,7 +232,7 @@ dominio. Después hay dos opciones (decisión abierta 2):
 | 2C | Base independiente equivalente para Inventario | `inventory-app` instala, compila y se publica aisladamente bajo `/inventario/` |
 | 3A — COMPLETADA | Layout operativo, resumen de estadísticas y listado paginado/filtrado de órdenes | Consultas reales con TanStack Query/Table; filtro de solicitante exclusivo de ADMIN y pruebas unitarias/E2E |
 | 3B — COMPLETADA | Captura y edición de órdenes | Selector E1, dinero exacto, validación, idempotencia y `expectedVersion`; pruebas unitarias/E2E |
-| 3C | Detalle, historial, envío y cancelación | Ciclo de vida completo, confirmaciones y conflictos controlados |
+| 3C — COMPLETADA | Detalle, historial, envío y cancelación | Ciclo de vida completo, confirmaciones y conflictos controlados |
 | 3D | Resiliencia y cierre de la App de Compras | Reintentos de proyecciones, accesibilidad, E2E integral y documentación final |
 | 4 | App de Inventario | [Criterios de Inventario](inventory-app/README.md#criterios-de-aceptación) |
 | 5 | La consola enlaza a las apps; documentación final | `frontend-web.md` y este plan actualizados |

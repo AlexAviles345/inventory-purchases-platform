@@ -148,8 +148,9 @@ export function DashboardPage() {
           {recentQuery.data && recentQuery.data.orders.length > 0 && (
             <div className="mt-5 divide-y divide-slate-800">
               {recentQuery.data.orders.map((order) => (
-                <div
+                <Link
                   key={order.id}
+                  to={`/ordenes/${order.id}`}
                   className="flex flex-wrap items-center justify-between gap-3 py-4"
                 >
                   <div>
@@ -165,7 +166,7 @@ export function DashboardPage() {
                     </span>
                     <StatusBadge status={order.status} />
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           )}

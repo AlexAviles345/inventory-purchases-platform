@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import {
   getOrder,
+  getOrderHistory,
   getOrdersStats,
   listOrders,
   listProducts,
@@ -16,6 +17,9 @@ export const orderQueryKeys = {
     [...orderQueryKeys.lists(), filters] as const,
   details: () => [...orderQueryKeys.all, 'detail'] as const,
   detail: (orderId: string) => [...orderQueryKeys.details(), orderId] as const,
+  histories: () => [...orderQueryKeys.all, 'history'] as const,
+  history: (orderId: string) =>
+    [...orderQueryKeys.histories(), orderId] as const,
 };
 
 export const productQueryKeys = {
@@ -44,6 +48,14 @@ export function useOrderDetail(orderId?: string) {
     queryKey: orderQueryKeys.detail(orderId ?? ''),
     queryFn: () => getOrder(orderId ?? ''),
     enabled: Boolean(orderId),
+  });
+}
+
+export function useOrderHistory(orderId: string, enabled = true) {
+  return useQuery({
+    queryKey: orderQueryKeys.history(orderId),
+    queryFn: () => getOrderHistory(orderId),
+    enabled: enabled && Boolean(orderId),
   });
 }
 

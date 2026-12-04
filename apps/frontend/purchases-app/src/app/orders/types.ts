@@ -2,6 +2,11 @@ import type { PaginationMeta } from '@/app/api/types';
 
 export const ORDER_STATUSES = ['DRAFT', 'SUBMITTED', 'CANCELLED'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export type OrderHistoryAction =
+  | 'CREATED'
+  | 'UPDATED'
+  | 'SUBMITTED'
+  | 'CANCELLED';
 
 export interface PurchaseOrderLine {
   id: string;
@@ -84,6 +89,24 @@ export interface CreatePurchaseOrderInput {
 
 export interface UpdatePurchaseOrderInput extends CreatePurchaseOrderInput {
   expectedVersion: number;
+}
+
+export interface OrderTransitionInput {
+  expectedVersion: number;
+  reason?: string;
+}
+
+export interface PurchaseOrderHistoryEntry {
+  id: string;
+  orderId: string;
+  orderVersion: number;
+  action: OrderHistoryAction;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  actorUserId: string;
+  requestId: string;
+  changes: Record<string, unknown>;
+  createdAt: string;
 }
 
 export interface TopSupplierStat {

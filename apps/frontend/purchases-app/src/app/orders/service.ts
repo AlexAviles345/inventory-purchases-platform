@@ -3,9 +3,11 @@ import type {
   CreatePurchaseOrderInput,
   OrdersFilters,
   OrdersStats,
+  OrderTransitionInput,
   PaginatedOrders,
   PaginatedProducts,
   PurchaseOrder,
+  PurchaseOrderHistoryEntry,
   ProductCatalogItem,
   UpdatePurchaseOrderInput,
 } from '@/app/orders/types';
@@ -89,6 +91,44 @@ export async function updateOrder(
     method: 'PUT',
     url: `${ORDERS_PATH}/${orderId}`,
     data: input,
+  });
+  return result.data;
+}
+
+export async function getOrderHistory(
+  orderId: string,
+): Promise<PurchaseOrderHistoryEntry[]> {
+  const result = await apiRequest<PurchaseOrderHistoryEntry[]>({
+    method: 'GET',
+    url: `${ORDERS_PATH}/${orderId}/history`,
+  });
+  return result.data;
+}
+
+export async function submitOrder(
+  orderId: string,
+  input: OrderTransitionInput,
+  idempotencyKey: string,
+): Promise<PurchaseOrder> {
+  const result = await apiRequest<PurchaseOrder, OrderTransitionInput>({
+    method: 'POST',
+    url: `${ORDERS_PATH}/${orderId}/submit`,
+    data: input,
+    idempotencyKey,
+  });
+  return result.data;
+}
+
+export async function cancelOrder(
+  orderId: string,
+  input: OrderTransitionInput,
+  idempotencyKey: string,
+): Promise<PurchaseOrder> {
+  const result = await apiRequest<PurchaseOrder, OrderTransitionInput>({
+    method: 'POST',
+    url: `${ORDERS_PATH}/${orderId}/cancel`,
+    data: input,
+    idempotencyKey,
   });
   return result.data;
 }

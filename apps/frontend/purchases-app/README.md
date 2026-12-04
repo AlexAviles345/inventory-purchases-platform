@@ -18,6 +18,12 @@ proyección `GET /api/purchases/products`, importes exactos con `decimal.js`,
 validación de líneas, claves de idempotencia estables durante los reintentos y
 control optimista mediante `expectedVersion`.
 
+La Fase 3C completa el detalle de la orden y sus snapshots históricos, el
+historial de cambios y las transiciones de envío y cancelación. Las acciones
+se limitan por estado, solicitan confirmación y conservan la misma clave de
+idempotencia al reintentar; un conflicto de versión permite recargar el estado
+vigente antes de volver a operar.
+
 ```powershell
 npm install
 npm run dev
