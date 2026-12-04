@@ -1,6 +1,8 @@
 # App de Compras
 
-Estado: **planificada, implementación pendiente**. Forma parte del
+Estado: **en implementación**. La base independiente, la PWA con alcance
+`/compras/`, el proxy de desarrollo, la imagen Nginx y el job de CI ya están
+implementados; la sesión y los módulos funcionales siguen por fases. Forma parte del
 [plan de tres frontends](../README.md); la sesión compartida, el mismo origen,
 la independencia de proyectos y la infraestructura se describen ahí.
 
@@ -55,7 +57,7 @@ Las rutas de UI son relativas a `/compras/`.
 | Órdenes | `ordenes` | `GET /api/purchases/orders` (`page`, `limit`, `status`, `requesterId` para `ADMIN`) | Existe |
 | Búsqueda de órdenes | Filtros en `ordenes` | `search`, `createdFrom`, `createdTo` | Filtros nuevos, [E5](../new-endpoints.md#e5-filtros-en-get-apipurchasesorders) (P2) |
 | Nueva orden | `ordenes/nueva` | `POST /api/purchases/orders` con `Idempotency-Key` | Existe |
-| Selector de productos | Dentro de cada línea | `GET /api/purchases/products` | Nuevo, [E1](../new-endpoints.md#e1-get-apipurchasesproducts) (P1) |
+| Selector de productos | Dentro de cada línea | `GET /api/purchases/products` | Implementado, [E1](../new-endpoints.md#e1-get-apipurchasesproducts) (P1) |
 | Proveedor | Campo de la orden | `GET /api/purchases/suppliers` | Nuevo, [E6](../new-endpoints.md#e6-get-apipurchasessuppliers) (P3) |
 | Detalle | `ordenes/:id` | `GET /api/purchases/orders/{id}` | Existe |
 | Historial | `ordenes/:id/historial` | `GET /api/purchases/orders/{id}/history` | Existe |

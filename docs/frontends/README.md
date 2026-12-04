@@ -226,7 +226,9 @@ dominio. Después hay dos opciones (decisión abierta 2):
 | 0 — COMPLETADA | Mover la SPA actual a `admin-console` y ajustar supervisor, CI, Compose y enlaces | La consola conserva comportamiento y pasa sus suites usando únicamente su `package.json` y lockfile |
 | 1A — COMPLETADA | Endpoint de catálogo para Compras ([E1](new-endpoints.md#e1-get-apipurchasesproducts)) | `GET /api/purchases/products` publicado en OpenAPI, documentado y cubierto por pruebas |
 | 1B | Historial de existencias de Inventory ([E3](new-endpoints.md#e3-get-apiinventoryproductsidstock-adjustments)) | Pruebas de servicio y contrato documentado |
-| 2 | Bases independientes de Inventario y Compras, mismo origen, Nginx, proxy de Vite, exclusión en el worker y `BroadcastChannel` | Cada proyecto instala y compila aislado; E2E con dos apps abiertas a la vez, sin revocación |
+| 2A — COMPLETADA PARA COMPRAS | Base independiente de Compras, mismo origen, Nginx, proxy de Vite y exclusión en el worker de la consola | `purchases-app` instala y compila aislada, se publica bajo `/compras/` y prueba manifest, scope y recuperación offline |
+| 2B | Sesión propia de Compras y coordinación entre aplicaciones con Web Lock y `BroadcastChannel` | E2E con dos apps abiertas a la vez, refresh único, logout propagado y sin revocación |
+| 2C | Base independiente equivalente para Inventario | `inventory-app` instala, compila y se publica aisladamente bajo `/inventario/` |
 | 3 | App de Compras | [Criterios de Compras](purchases-app/README.md#criterios-de-aceptación) |
 | 4 | App de Inventario | [Criterios de Inventario](inventory-app/README.md#criterios-de-aceptación) |
 | 5 | La consola enlaza a las apps; documentación final | `frontend-web.md` y este plan actualizados |

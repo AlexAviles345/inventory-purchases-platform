@@ -9,6 +9,16 @@ services:
     restart: unless-stopped
     networks: [edge]
 
+  frontend-purchases:
+    build:
+      context: ./apps/frontend/purchases-app
+    image: techdistribution/purchases-app:local
+    profiles: [frontend]
+    expose:
+      - "8080"
+    restart: unless-stopped
+    networks: [edge]
+
   nginx-edge:
     build:
       context: ./infrastructure/nginx
@@ -17,8 +27,11 @@ services:
     depends_on:
       frontend-admin:
         condition: service_healthy
+      frontend-purchases:
+        condition: service_healthy
     environment:
       FRONTEND_UPSTREAM: frontend-admin:8080
+      FRONTEND_PURCHASES_UPSTREAM: frontend-purchases:8080
       GATEWAY_UPSTREAM: host.docker.internal:3000
     extra_hosts:
       - "host.docker.internal:host-gateway"

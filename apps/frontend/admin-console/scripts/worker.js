@@ -30,7 +30,7 @@ self.addEventListener('fetch', (event) => {
     request.method !== 'GET' ||
     url.origin !== self.location.origin ||
     request.headers.has('Authorization') ||
-    /^\/(api|docs|health)(\/|$)/.test(url.pathname)
+    /^\/(api|compras|docs|health|inventario)(\/|$)/.test(url.pathname)
   )
     return;
   if (cache.getCacheKeyForURL(url.href)) {

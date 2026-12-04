@@ -35,6 +35,27 @@ jobs:
         run: |
           docker build -t techdistribution-nginx-edge infrastructure/nginx
           docker compose -f docker-compose.edge.yml --profile frontend --profile edge config --quiet
+  purchases-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/frontend/purchases-app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: apps/frontend/purchases-app/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/frontend/purchases-app/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: docker build -t techdistribution-purchases-app .
   purchases:
     runs-on: ubuntu-latest
     timeout-minutes: 20
